@@ -31,3 +31,6 @@ def run(handler: Any, event: dict[str, Any], context: Any) -> dict[str, Any]:
         return handler(event, context)
     except HttpError as exc:
         return handle_error(exc)
+    except Exception as exc:
+        print(json.dumps({"error_type": type(exc).__name__}, separators=(",", ":")))
+        return response(500, {"error": "internal", "message": "Something went wrong"})

@@ -257,6 +257,14 @@ def test_stats_reads_counters_consistently(aws):
     assert repo.stats()["registered"] == 0
     assert calls["ConsistentRead"] is True
 
+def test_http_run_hides_unexpected_exception_details(capsys):
+    from common.http import run
+    def explode(event, context): raise ValueError("token=secret and attendee@example.com")
+    result = run(explode, {}, None)
+    assert result["statusCode"] == 500
+    assert json.loads(result["body"]) == {"error": "internal", "message": "Something went wrong"}
+    assert capsys.readouterr().out == '{"error_type":"ValueError"}\n'
+
 def test_kms_access_denied_returns_503_without_writes(aws, monkeypatch):
     import boto3
     import common.config as config
