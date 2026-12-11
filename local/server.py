@@ -5,6 +5,7 @@ import ipaddress
 import json
 import os
 import secrets
+import socket
 import ssl
 import threading
 import time
@@ -19,6 +20,15 @@ from local.seed import seed_attendees
 USERS_PATH = ROOT / "local" / "demo_users.json"
 WEB_ROOT = ROOT / "web"
 LOCAL_DIR = ROOT / ".local"
+
+def lan_ipv4_addresses() -> list[str]:
+    """Return usable IPv4 addresses for URLs reachable on the local network."""
+    try:
+        records = socket.getaddrinfo(socket.gethostname(), None, family=socket.AF_INET)
+    except OSError:
+        return []
+    addresses = {record[4][0] for record in records}
+    return sorted(address for address in addresses if not ipaddress.ip_address(address).is_loopback and not ipaddress.ip_address(address).is_link_local)
 
 class LocalServer:
     def __init__(self, host: str = "127.0.0.1", port: int = 0, https: bool = False) -> None:
@@ -100,7 +110,9 @@ class LocalServer:
         key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
         name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "VerIQ local demo")])
         now = datetime.now(timezone.utc)
-        cert = x509.CertificateBuilder().subject_name(name).issuer_name(name).public_key(key.public_key()).serial_number(x509.random_serial_number()).not_valid_before(now - timedelta(minutes=1)).not_valid_after(now + timedelta(days=7)).add_extension(x509.SubjectAlternativeName([x509.DNSName("localhost"), x509.IPAddress(ipaddress.ip_address("127.0.0.1"))]), critical=False).sign(key, hashes.SHA256())
+        subject_alt_names = [x509.DNSName("localhost"), x509.IPAddress(ipaddress.ip_address("127.0.0.1"))]
+        subject_alt_names.extend(x509.IPAddress(ipaddress.ip_address(address)) for address in lan_ipv4_addresses())
+        cert = x509.CertificateBuilder().subject_name(name).issuer_name(name).public_key(key.public_key()).serial_number(x509.random_serial_number()).not_valid_before(now - timedelta(minutes=1)).not_valid_after(now + timedelta(days=7)).add_extension(x509.SubjectAlternativeName(subject_alt_names), critical=False).sign(key, hashes.SHA256())
         key_path.write_bytes(key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.TraditionalOpenSSL, serialization.NoEncryption()))
         cert_path.write_bytes(cert.public_bytes(serialization.Encoding.PEM))
         context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER); context.load_cert_chain(cert_path, key_path)
@@ -206,7 +218,14 @@ def main(argv: list[str] | None = None) -> None:
     if args.seed: print_seed(server.seed(args.seed))
     server.start()
     scheme = "https" if args.https else "http"
-    print(f"VerIQ local demo: {scheme}://127.0.0.1:{server.address[1]}")
+    print(f"VerIQ local demo (this laptop): {scheme}://127.0.0.1:{server.address[1]}")
+    lan_addresses = lan_ipv4_addresses()
+    if lan_addresses:
+        print("Phone access on the same Wi-Fi or phone hotspot:")
+        for address in lan_addresses:
+            print(f"  {scheme}://{address}:{server.address[1]}")
+    else:
+        print("No LAN IPv4 address found. Connect to Wi-Fi/hotspot, then check the laptop's network address.")
     if args.https: print(f"Self-signed certificate: {LOCAL_DIR / 'server-cert.pem'}")
     try:
         while True: time.sleep(1)
