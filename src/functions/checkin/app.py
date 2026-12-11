@@ -10,6 +10,18 @@ from common.metrics import bad_scan
 from common.repo import Repo, utc_now
 from common.signer import verify_token
 
+def _record_business_result(repo: Repo, request_id: str, result: dict[str, Any], audit: dict[str, Any]) -> dict[str, Any] | None:
+    try:
+        repo.record_result(request_id, result, audit)
+    except ClientError as exc:
+        if exc.response.get("Error", {}).get("Code") != "TransactionCanceledException":
+            raise
+        latest = repo.request(request_id)
+        if latest:
+            return response(200, {**latest["decoded_response"], "replayed": True})
+        raise
+    return None
+
 def _handler(event: dict[str, Any], context: Any) -> dict[str, Any]:
     actor = require_group(event, {"Scanner", "Organizer"}); data = body(event)
     request_id, gate = str(data.get("request_id", "")).strip(), str(data.get("gate", "")).strip()
@@ -23,14 +35,16 @@ def _handler(event: dict[str, Any], context: Any) -> dict[str, Any]:
         signed = verify_token(str(token))
         if signed is None:
             result = {"result": "invalid", "attendee": None, "checked_in_at": None, "gate": gate, "checked_in_by": actor, "flagged": False, "replayed": False, "message": "QR pass is invalid or expired"}
-            repo.record_result(request_id, result, repo.audit("checkin", "invalid", actor, gate, request_id))
+            replay = _record_business_result(repo, request_id, result, repo.audit("checkin", "invalid", actor, gate, request_id))
+            if replay: return replay
             bad_scan(gate); return response(200, result)
         attendee = repo.get(f"ATT#{signed['a']}", "PROFILE", True)
     else:
         attendee = repo.attendee_by_reg(str(reg_id).strip())
     if not attendee:
         result = {"result": "not_found", "attendee": None, "checked_in_at": None, "gate": gate, "checked_in_by": actor, "flagged": False, "replayed": False, "message": "Attendee not found"}
-        repo.record_result(request_id, result, repo.audit("checkin", "not_found", actor, gate, request_id))
+        replay = _record_business_result(repo, request_id, result, repo.audit("checkin", "not_found", actor, gate, request_id))
+        if replay: return replay
         bad_scan(gate); return response(200, result)
     try:
         result = repo.checkin(attendee, actor, gate, request_id, utc_now())

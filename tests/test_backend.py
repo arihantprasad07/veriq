@@ -280,6 +280,25 @@ def test_http_run_hides_unexpected_exception_details(capsys):
     assert json.loads(result["body"]) == {"error": "internal", "message": "Something went wrong"}
     assert capsys.readouterr().out == '{"error_type":"ValueError"}\n'
 
+@pytest.mark.parametrize("scan", ["invalid", "not_found"])
+def test_business_result_transaction_race_replays_stored_request(aws, monkeypatch, scan):
+    request_id = f"race-{scan}"
+    stored = {"result": "not_found", "attendee": None, "checked_in_at": None, "gate": "A", "checked_in_by": "staff", "flagged": False, "replayed": False, "message": "Already recorded"}
+    Repo().table.put_item(Item={"PK": f"REQ#{request_id}", "SK": "REQ", "response": json.dumps(stored), "ttl": 9999999999})
+    original_request = Repo.request
+    calls = 0
+    def return_stale_miss(self, ident):
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            return None
+        return original_request(self, ident)
+    monkeypatch.setattr(Repo, "request", return_stale_miss)
+    body = {"request_id": request_id, "gate": "A", "token": "bad.token"} if scan == "invalid" else {"request_id": request_id, "gate": "A", "reg_id": "EVT-9999"}
+    status, result = parsed(load_handler("checkin")(api_event("POST", "/api/checkin", body), None))
+    assert status == 200 and result["replayed"] is True
+    assert result["message"] == "Already recorded"
+
 def test_kms_access_denied_returns_503_without_writes(aws, monkeypatch):
     import boto3
     import common.config as config
