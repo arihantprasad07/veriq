@@ -268,11 +268,14 @@ def test_http_run_hides_unexpected_exception_details(capsys):
 def test_kms_access_denied_returns_503_without_writes(aws, monkeypatch):
     import boto3
     import common.config as config
+    from common.signer import KmsSigner
     config.SIGNER = "kms"; config.KMS_KEY_ID = "test-key"
     class FakeKms:
+        exceptions = boto3.client("kms", region_name="us-east-1").exceptions
         def verify_mac(self, **kwargs):
             raise ClientError({"Error": {"Code": "AccessDeniedException", "Message": "denied"}}, "VerifyMac")
-    monkeypatch.setattr("common.signer.boto3.client", lambda service: FakeKms())
+    fake = FakeKms()
+    monkeypatch.setattr("common.signer.get_signer", lambda: KmsSigner(client=fake))
     token = "eyJhIjoiYXR0ZW5kZWUtMSIsImV4cCI6OTk5OTk5OTk5OX0=.bWFj"
     event = api_event("POST", "/api/checkin", {"request_id": "kms-denied", "gate": "A", "token": token})
     status, result = parsed(load_handler("checkin")(event, None))
@@ -282,12 +285,15 @@ def test_kms_access_denied_returns_503_without_writes(aws, monkeypatch):
 def test_kms_invalid_mac_is_an_invalid_scan(aws, monkeypatch):
     import boto3
     import common.config as config
+    from common.signer import KmsSigner
     config.SIGNER = "kms"; config.KMS_KEY_ID = "test-key"
-    exceptions = boto3.client("kms", region_name="us-east-1").exceptions
+    kms_exceptions = boto3.client("kms", region_name="us-east-1").exceptions
     class FakeKms:
+        exceptions = kms_exceptions
         def verify_mac(self, **kwargs):
-            raise exceptions.KMSInvalidMacException({"Error": {"Code": "KMSInvalidMacException", "Message": "invalid"}}, "VerifyMac")
-    monkeypatch.setattr("common.signer.boto3.client", lambda service: FakeKms())
+            raise self.exceptions.KMSInvalidMacException({"Error": {"Code": "KMSInvalidMacException", "Message": "invalid"}}, "VerifyMac")
+    fake = FakeKms()
+    monkeypatch.setattr("common.signer.get_signer", lambda: KmsSigner(client=fake))
     token = "eyJhIjoiYXR0ZW5kZWUtMSIsImV4cCI6OTk5OTk5OTk5OX0=.bWFj"
     event = api_event("POST", "/api/checkin", {"request_id": "kms-invalid", "gate": "A", "token": token})
     status, result = parsed(load_handler("checkin")(event, None))
