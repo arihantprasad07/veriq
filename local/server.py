@@ -52,7 +52,7 @@ class LocalServer:
         self._lock = threading.RLock()
         self._threads: list[threading.Thread] = []
         self.httpd = ThreadingHTTPServer((host, port), self._handler_type())
-        self.httpd.app = self  
+        self.httpd.app = self
         if https:
             self._enable_https()
 
