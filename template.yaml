@@ -95,6 +95,7 @@ Resources:
   SigningKey:
     Type: AWS::KMS::Key
     DeletionPolicy: !If [KeepResources, Retain, Delete]
+    UpdateReplacePolicy: !If [KeepResources, Retain, Delete]
     Properties:
       Description: VerIQ QR HMAC signing key
       KeySpec: HMAC_256
