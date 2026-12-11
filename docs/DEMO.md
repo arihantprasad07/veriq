@@ -7,7 +7,15 @@ Run these commands from the repository root. The local server uses moto and fake
 python -m local.server --port 8000 --seed 25
 ```
 
-On macOS/Linux, activate with `source .venv/bin/activate` and run the same module command. Open `http://127.0.0.1:8000` in a browser. For a phone on the same network, run `python -m local.server --host 0.0.0.0 --port 8000 --https`; the generated certificate is self-signed, so the browser may require a trust step. Camera support depends on the browser; manual ID and token entry are available in all cases.
+On macOS/Linux, activate with `source .venv/bin/activate` and run the same module command. Open `http://127.0.0.1:8000` in a browser. For a phone on the same Wi-Fi or a phone hotspot, run `python -m local.server --host 0.0.0.0 --port 8000 --https`. At startup, the server prints its LAN URL(s); open one on the phone. Camera access requires a secure context, and phone camera behavior has not been tested.
+
+## Phone setup
+
+1. Connect the laptop and phone to the same Wi-Fi, or connect the laptop to the phone's hotspot. Run the server with the HTTPS command above and use a LAN URL printed at startup.
+2. On Windows, run `ipconfig` in PowerShell or Command Prompt and find the IPv4 address for the active Wi-Fi or hotspot adapter. Use `https://<that-ip>:8000` if the printed URL is unavailable.
+3. If Windows Firewall prompts, allow Python on **Private networks** only. If there is no prompt, open Windows Security → Firewall & network protection → Allow an app through firewall, and allow the Python executable on private networks.
+4. The local certificate is self-signed. Android Chrome may show a warning; choose Advanced and continue only for this laptop's local demo. iPhone Safari may show a certificate warning; inspect the certificate details and continue for this local demo if Safari offers that option. If iOS does not offer a continue option, install/trust the local certificate through iOS certificate settings before retrying. The server certificate includes the LAN IPs discovered at startup.
+5. Sign in and open Scan. Start camera access and allow permission. Camera behavior is unverified on phones. If camera access or decoding fails, type the attendee's registration ID in the always-visible manual field.
 
 | Time | Actions |
 | --- | --- |
