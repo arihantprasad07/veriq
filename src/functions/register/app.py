@@ -1,4 +1,3 @@
-"""Public attendee registration endpoint."""
 from __future__ import annotations
 import io
 import re

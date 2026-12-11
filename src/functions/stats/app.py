@@ -1,4 +1,3 @@
-"""Organizer live attendance counts."""
 from __future__ import annotations
 from typing import Any
 from common.auth import require_group

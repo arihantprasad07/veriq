@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 import argparse
 import os
@@ -9,7 +8,7 @@ def display_command(parts: list[str]) -> str:
     return subprocess.list2cmdline(parts) if os.name == "nt" else shlex.join(parts)
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description="Deploy VerIQ")
     parser.add_argument("--stack-name", required=True)
     parser.add_argument("--region", required=True)
     parser.add_argument("--stage", default="demo")

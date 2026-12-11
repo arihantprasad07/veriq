@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 import argparse
 import boto3
@@ -32,7 +31,7 @@ def empty_bucket(s3, bucket: str) -> None:
             marker = {"ContinuationToken": page["NextContinuationToken"]}
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description="Delete the demo stack")
     parser.add_argument("--stack-name", required=True)
     parser.add_argument("--region", required=True)
     parser.add_argument("--yes", action="store_true")

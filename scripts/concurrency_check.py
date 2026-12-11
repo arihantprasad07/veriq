@@ -1,4 +1,3 @@
-"""Race two API requests against the same QR pass, locally or when deployed."""
 from __future__ import annotations
 import argparse
 import concurrent.futures
@@ -21,7 +20,7 @@ def scan(url: str, token: str, bearer_token: str, request_id: str) -> str:
         return json.loads(response.read())["result"]
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description="Check parallel scans")
     parser.add_argument("--base-url", required=True, help="Local or deployed API base URL")
     parser.add_argument("--qr-token", required=True, help="Fresh attendee QR token")
     auth = parser.add_mutually_exclusive_group(required=True)

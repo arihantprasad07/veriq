@@ -1,7 +1,3 @@
-"""Core route behavior. Moto transaction support is used for atomicity; the
-threaded scenario is attempted here and can be checked against a deployed API
-with scripts/concurrency_check.py if a moto version serializes concurrent calls.
-"""
 from __future__ import annotations
 import base64
 import concurrent.futures
@@ -73,14 +69,14 @@ def test_request_replay_does_not_increment(aws):
 
 @pytest.mark.skipif(os.getenv("RUN_THREAD_RACE") != "1", reason="moto is not thread-safe; real proof is scripts/concurrency_check.py")
 def test_concurrent_scans_single_winner(aws):
-    """Moto's transaction snapshots are not concurrency-safe; when its internal
-    state fails or violates the race invariant, use the deployed API check.
-    """
+
+
+
     _, attendee = register(); token = attendee["qr_token"]
     def scan(i):
         event = api_event("POST", "/api/checkin", {"request_id": f"parallel-{i}", "gate": "North", "token": token})
         return parsed(load_handler("checkin")(event, None))[1]["result"]
-    # Repeat the two-scanner race 20 times using separate registrations.
+
     for round_id in range(20):
         if round_id:
             _, attendee = register(f"Person {round_id}", f"person{round_id}@example.com"); token = attendee["qr_token"]

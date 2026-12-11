@@ -1,4 +1,3 @@
-"""Load Lambda handlers from their individual app.py files."""
 from __future__ import annotations
 import importlib.util
 import itertools

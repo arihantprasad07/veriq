@@ -1,4 +1,3 @@
-"""Environment-backed application settings."""
 from __future__ import annotations
 import os
 

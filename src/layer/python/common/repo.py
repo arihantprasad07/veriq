@@ -1,4 +1,3 @@
-"""All DynamoDB table operations for the application."""
 from __future__ import annotations
 import base64
 import json
@@ -14,7 +13,7 @@ from common import config
 from common.http import HttpError
 
 def make_client() -> Any:
-    """Create the low-level DynamoDB client (replaceable in tests)."""
+
     return boto3.client("dynamodb")
 
 def utc_now() -> str:

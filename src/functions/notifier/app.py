@@ -1,4 +1,3 @@
-"""DynamoDB Streams success notification handler."""
 from __future__ import annotations
 import json
 import random

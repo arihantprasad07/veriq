@@ -1,11 +1,10 @@
-
 from __future__ import annotations
 import argparse
 import getpass
 import boto3
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description="Create staff users")
     parser.add_argument("--stack-name", required=True)
     parser.add_argument("--region", required=True)
     parser.add_argument("--domain", default="example.com")

@@ -1,4 +1,3 @@
-"""HTTP integration coverage for the threaded local Lambda adapter."""
 from __future__ import annotations
 import json
 import time
