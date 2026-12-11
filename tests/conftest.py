@@ -23,12 +23,12 @@ def load_handler(name: str):
 def aws(monkeypatch):
     with mock_aws():
         monkeypatch.setenv("AWS_DEFAULT_REGION", "us-east-1")
-        monkeypatch.setenv("TABLE_NAME", "test-events")
+        monkeypatch.setenv("TABLE_NAME", "veriq-test-events")
         monkeypatch.setenv("SIGNER", "local")
         import common.config as config
-        config.TABLE_NAME = "test-events"; config.SIGNER = "local"
+        config.TABLE_NAME = "veriq-test-events"; config.SIGNER = "local"
         client = boto3.client("dynamodb", region_name="us-east-1")
-        create_table(client, "test-events")
+        create_table(client, "veriq-test-events")
         yield client
 
 def api_event(method: str, path: str, payload=None, groups=("Scanner",), username="staff"):
