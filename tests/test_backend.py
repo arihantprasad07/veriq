@@ -204,8 +204,8 @@ def test_conditional_failure_is_not_retried_and_duplicate_path_works(aws, monkey
 def test_register_failure_rolls_back_registered_counter(aws, monkeypatch):
     def fail(*args, **kwargs): raise RuntimeError("injected registration failure")
     monkeypatch.setattr(Repo, "register", fail)
-    with pytest.raises(RuntimeError, match="injected registration failure"):
-        register()
+    status, result = register()
+    assert status == 500 and result["error"] == "internal"
     assert Repo().stats()["registered"] == 0
 
 def test_audit_endpoint_shapes_items_and_hides_email(aws):
