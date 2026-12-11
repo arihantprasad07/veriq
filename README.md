@@ -8,51 +8,81 @@ A serverless attendance tracker for a cloud hackathon. Attendees receive a signe
 | --- | --- |
 | API Gateway + Lambda | HTTP API routes invoke small Python handlers. |
 | Cognito groups + JWT authorizer | Scanner and Organizer route permissions. |
-| DynamoDB TransactWriteItems | Atomic check-in, request replay protection, counters and audit records. |
-| KMS HMAC | Signs QR payloads; local HMAC is available for development and tests. |
-| Streams -> Lambda -> SES/SNS + SQS DLQ | Sends success notifications asynchronously; failed delivery can be retried and sent to a dead-letter queue. |
-| CloudWatch alarm on BadScans | Observes invalid, unknown and duplicate scan patterns. |
+| DynamoDB TransactWriteItems | Conditional check-in, request replay protection, counters and audit records. |
+| KMS HMAC | Signs and verifies QR payloads; the key remains in KMS. |
+| Streams -> Lambda -> SES/SNS + SQS DLQ | Sends success notifications asynchronously; failed records are retried and sent to a dead-letter queue. |
+| CloudWatch alarms | Observe BadScans, Lambda errors, and DLQ depth. |
+| CloudFront + private S3 | Serves the static web client; `/api/*` is forwarded to the HTTP API without caching. |
 
-## Development
+## Quick start
 
-Use Python 3.11 or 3.12. Create and activate a virtual environment, then install development dependencies and run tests:
+Use Python 3.12 for the Lambda build. Create and activate a virtual environment, install development dependencies, and run the tests:
 
-```sh
-python -m venv .venv
-# Windows PowerShell: .\.venv\Scripts\Activate.ps1
-# macOS/Linux: source .venv/bin/activate
+```powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\Activate.ps1
 python -m pip install -r requirements-dev.txt
 pytest -q
 ```
 
+```sh
+python3.12 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements-dev.txt
+pytest -q
+```
+
+## Local demo
+
+The demo uses moto's in-memory DynamoDB-compatible store and local-only fake sign-in. Once the development packages are installed, the demo itself works without internet access.
+
+```powershell
+python -m local.server --port 8000 --seed 25
+```
+
+Open `http://127.0.0.1:8000`. For a phone on the same network, run `python -m local.server --host 0.0.0.0 --port 8000 --https`; the generated certificate is self-signed and may require a browser trust step. Demo usernames/passwords are in `local/demo_users.json` and are for local demo use only. See [docs/DEMO.md](docs/DEMO.md) and [docs/OFFLINE.md](docs/OFFLINE.md).
+
+## AWS deployment
+
+**Billing warning:** KMS keys have a fixed monthly fee; optional WAF also has a fixed monthly fee. Deploy only in the team's own account, set an AWS Budget alert first, and run teardown afterwards.
+
+The planner prints the commands without running them:
+
+```powershell
+python scripts/deploy.py --stack-name veriq-demo --region us-east-1
+```
+
+The script runs `sam build` and `sam deploy` only when explicitly given `--yes`. Publish the web app, create Cognito users, and tear down only through their respective scripts with `--yes`. The optional WAF template is `infra/waf-us-east-1.yaml`; it must be deployed in us-east-1 and is off by default.
+
 ## Layout
 
 ```text
-src/layer/python/common/   Shared configuration, signing, data, auth, HTTP and metrics
-src/functions/             Lambda handlers
-tests/                     Unit and integration tests
-docs/                      Implementation claims
-.github/workflows/         CI workflow
+local/                    moto-backed local HTTP server and fake demo users
+src/layer/python/common/  Shared config, signing, data, auth, HTTP and metrics
+src/functions/            Lambda route handlers
+web/                      Static mobile-first frontend
+tests/                    Unit, moto, local HTTP and static frontend tests
+template.yaml             SAM application stack
+docs/                     Architecture, offline, demo, cost, QA and claims
 ```
 
 ## Status
 
-1. **In progress** — repository scaffold, backend and tests
-2. Pending — SAM infrastructure
-3. Pending — frontend
-4. Pending — local server and integration
-5. Pending — deployment and operational hardening
+1. Complete — repository scaffold and backend
+2. Complete — SAM infrastructure template
+3. Complete — frontend and provisional offline queue
+4. Complete — local demo and integration tests
+5. Deploy and verify in our own AWS account (**not done**)
 
 ## Known limitations
 
-- Registration IDs can have gaps if registration fails after sequence allocation; the registered count increments atomically only when the attendee and registration index are created.
+- Registration sequence IDs can have gaps after a failed registration; the registered count increments atomically only when attendee records are created.
 - Passes expire after 30 days by default; `QR_TTL_HOURS` is set per event.
 - The single `STATS/TOTAL` counter item can conflict under heavy load. The backend retries transaction conflicts; sharding is the next step for very large events.
 - The single `GSI1PK` value `AUDIT` can become a hot key at very large scale; it is suitable for thousands of scans.
-- KMS HMAC verification requires one KMS call per QR verification.
-- Offline scanning is planned, not built.
-- If two gates sync after scanning the same attendee offline, the first request to reach the server wins; the duplicate response returns the original check-in time and gate for an organizer to resolve.
+- KMS HMAC verification requires one KMS call per signed QR scan. Offline entries are provisional until the server verifies them.
+- Camera decoding uses `BarcodeDetector` when available. A jsQR bundle is not included because npm was unavailable; manual ID and token entry remain available.
 
 ## What the tests prove
 
-The deterministic stale-read test under moto proves that DynamoDB's conditional write allows only one of two previously read attendee records to be checked in. Moto does not reliably model a simultaneous thread race, so that test is opt-in with `RUN_THREAD_RACE=1`. Real-DynamoDB concurrency is only proven by running `scripts/concurrency_check.py` against a deployed API; that check has not been run in this stage.
+The deterministic stale-read test under moto verifies the conditional write permits only one of two already-read attendee records to check in. The simultaneous-thread race is opt-in because moto is not thread-safe; real DynamoDB concurrency is pending a run of `scripts/concurrency_check.py` against a deployed stack. Local HTTP tests cover the API adapter, auth, roster, check-in, override and notification failure isolation. They do not verify camera behavior on a phone or behavior on real AWS. The SAM template passes basic `sam validate`; `sam validate --lint` and cfn-lint were blocked by Windows application control blocking cfn-lint's native regex extension.

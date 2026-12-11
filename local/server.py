@@ -5,7 +5,6 @@ import ipaddress
 import json
 import os
 import secrets
-import socket
 import ssl
 import threading
 import time

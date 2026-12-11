@@ -4,7 +4,10 @@
 | --- | --- | --- |
 | Signed QR with registration-ID fallback | `common/signer.py`, `functions/checkin/app.py`, tests | done |
 | Forged QR rejected before any attendee data is read | `functions/checkin/app.py`, tests (request-replay record is read first) | done |
-| Atomic check-in (simultaneous scans: one wins) | `common/repo.py`, deterministic stale-read test under moto; real DynamoDB: `scripts/concurrency_check.py` after deployment | done: conditional write proven by the deterministic stale-read test under moto; thread race is opt-in; real-DynamoDB check pending |
+| Atomic check-in | `common/repo.py`, deterministic stale-read test under moto; real DynamoDB: `scripts/concurrency_check.py` after deployment | done: conditional write proven by the deterministic stale-read test under moto; thread race is opt-in; real-DynamoDB check pending |
+| Paginated roster for scanner cache | `functions/roster/app.py`, pagination and local HTTP tests | done |
+| Provisional offline scan queue and sync | `web/app.js`; phone/camera and browser storage behavior not exercised in automated tests | pending device verification |
+| Local demo adapter and fake login | `local/server.py`, local HTTP integration tests | done |
 | Safe retries on transaction conflict | `common/repo.py`, injected-conflict tests | done |
 | Retry-safe scans via request ID | `common/repo.py`, tests | done |
 | Scanner/Organizer roles | `common/auth.py`, handlers, tests | done |
@@ -16,3 +19,4 @@
 | DynamoDB point-in-time recovery | SAM stage | pending |
 | WAF/throttling | SAM stage | pending |
 | Phone camera scanning | frontend stage | pending |
+| SAM stack validation and deployment | `template.yaml`; basic `sam validate` passed, cfn-lint blocked by Windows application control; not deployed | pending lint and account deployment |
