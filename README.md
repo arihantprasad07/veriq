@@ -46,6 +46,7 @@ docs/                      Implementation claims
 ## Known limitations
 
 - Registration IDs can have gaps if registration fails after its ID is allocated; the registered counter is rolled back best-effort.
+- Passes expire after 30 days by default; `QR_TTL_HOURS` is set per event.
 - The single `STATS/TOTAL` counter item can conflict under heavy load. The backend retries transaction conflicts; sharding is the next step for very large events.
 - KMS HMAC verification requires one KMS call per QR verification.
 - Offline scanning is planned, not built.
