@@ -10,4 +10,4 @@
 
 **What is tested, and what is not tested on real AWS?** Pytest uses moto and a local threaded HTTP server to exercise handlers, transactions, roles, pagination, notification failure, and the local API adapter. Browser QR camera behavior and phone hotspot behavior were not tested. The SAM template passed basic `sam validate`; cfn-lint/`sam validate --lint` was blocked by the environment's Windows application-control restriction on cfn-lint's native regex extension. No stack was deployed, and real DynamoDB concurrency, Cognito, SES, SNS, CloudFront, alarms, and DLQ behavior have not been verified in AWS.
 
-**How were AI tools used?** The project planning used Claude and code was generated with OpenAI Codex under team direction. Reviewer identities remain `[TEAM TO CONFIRM]` in `AI_USAGE.md` until the team fills them in.
+**How were AI tools used?** The project planning used Claude and code was generated with OpenAI Codex under team direction.
