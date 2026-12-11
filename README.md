@@ -19,12 +19,12 @@ Create a virtual environment and install the development packages. Package insta
 
 ```powershell
 py -3.12 -m venv .venv
-python -m pip install -r requirements-dev.txt
-python -m pytest -q
+.\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
+.\.venv\Scripts\python.exe -m pytest -q
 scripts\demo.ps1
 ```
 
-On macOS or Linux, create the environment with `python3 -m venv .venv`, install the same requirements, run `python -m pytest -q`, and start the demo with `bash scripts/demo.sh`.
+On macOS or Linux, use `python3 -m venv .venv`, `.venv/bin/python -m pip install -r requirements-dev.txt`, `.venv/bin/python -m pytest -q`, and `bash scripts/demo.sh`.
 
 The demo server seeds 25 attendees, listens on `0.0.0.0:8000` over HTTPS, and prints the local network URLs and demo sign-ins. It uses a self-signed certificate.
 
@@ -38,6 +38,19 @@ The demo server seeds 25 attendees, listens on `0.0.0.0:8000` over HTTPS, and pr
 6. Sign in as Organizer: `organizer1` / `organizer1-demo`, then open Dashboard.
 7. Override the duplicate and enter a reason.
 8. Review the audit feed for the scan and override.
+
+## Deploy
+
+Use your team's AWS account. Set a monthly budget alert in AWS Budgets before deploying.
+
+1. `sam validate --lint --template-file template.yaml --region us-east-1`
+2. `python scripts/deploy.py --stack-name veriq-demo --region us-east-1 --yes`
+3. `python scripts/make_users.py --stack-name veriq-demo --region us-east-1 --domain <team-domain> --yes`
+4. `python scripts/publish_web.py --stack-name veriq-demo --region us-east-1 --yes`
+5. Sign in to the deployed scanner, then run `python scripts/concurrency_check.py --base-url <api-url> --qr-token <fresh-token> --bearer-token <access-token>`.
+6. After the event, run `python scripts/teardown.py --stack-name veriq-demo --region us-east-1 --yes`.
+
+The KMS key has a monthly fee; schedule it for deletion after the event.
 
 ## Limits
 
