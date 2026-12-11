@@ -1,0 +1,35 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Optional VerIQ CloudFront web ACL (deploy only in us-east-1)
+Parameters:
+  WebAclName:
+    Type: String
+    Default: veriq-edge
+  RequestsPerFiveMinutes:
+    Type: Number
+    Default: 1200
+Resources:
+  VeriqWebAcl:
+    Type: AWS::WAFv2::WebACL
+    Properties:
+      Name: !Ref WebAclName
+      Scope: CLOUDFRONT
+      DefaultAction: {Allow: {}}
+      VisibilityConfig:
+        CloudWatchMetricsEnabled: true
+        MetricName: !Ref WebAclName
+        SampledRequestsEnabled: true
+      Rules:
+        - Name: veriq-rate-limit
+          Priority: 0
+          Action: {Block: {}}
+          Statement:
+            RateBasedStatement:
+              AggregateKeyType: IP
+              Limit: !Ref RequestsPerFiveMinutes
+          VisibilityConfig:
+            CloudWatchMetricsEnabled: true
+            MetricName: veriq-rate-limit
+            SampledRequestsEnabled: true
+Outputs:
+  WebAclArn:
+    Value: !GetAtt VeriqWebAcl.Arn

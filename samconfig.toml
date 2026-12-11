@@ -1,0 +1,8 @@
+version = 0.1
+
+[default.deploy.parameters]
+stack_name = "veriq-demo"
+resolve_s3 = true
+s3_prefix = "veriq-demo"
+confirm_changeset = true
+capabilities = "CAPABILITY_IAM"

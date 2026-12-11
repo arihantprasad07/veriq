@@ -9,4 +9,6 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m pip install -r requirements-dev.txt
+      - run: python -m pip install cfn-lint
       - run: pytest -q
+      - run: cfn-lint template.yaml infra/waf-us-east-1.yaml
