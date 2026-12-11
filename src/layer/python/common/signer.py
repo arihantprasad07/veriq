@@ -8,7 +8,9 @@ import os
 import time
 from typing import Any
 import boto3
+from botocore.exceptions import BotoCoreError, ClientError
 from common import config
+from common.http import HttpError
 
 def _b64(data: bytes) -> str:
     return base64.urlsafe_b64encode(data).rstrip(b"=").decode("ascii")
@@ -36,8 +38,12 @@ class KmsSigner:
     def verify(self, payload_bytes: bytes, mac: bytes) -> bool:
         try:
             return bool(self.client.verify_mac(KeyId=self.key_id, Message=payload_bytes, Mac=mac, MacAlgorithm="HMAC_SHA_256")["MacValid"])
-        except Exception:
+        except self.client.exceptions.KMSInvalidMacException:
             return False
+        except ValueError:
+            return False
+        except (ClientError, BotoCoreError) as exc:
+            raise HttpError(503, "signer_unavailable", "Signature service unavailable; retry or use the registration ID") from exc
 
 def get_signer() -> LocalSigner | KmsSigner:
     return KmsSigner() if config.SIGNER == "kms" else LocalSigner()

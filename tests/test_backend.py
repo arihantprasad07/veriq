@@ -243,3 +243,31 @@ def test_notifier_sends_readable_email_and_compact_sns_message(aws, monkeypatch)
     handler({"Records": [record]}, None)
     assert sent["email"]["Message"]["Body"]["Text"]["Data"] == "Hi Ada Lovelace, you are checked in at gate North at 2026-01-01T10:00:00Z."
     assert sent["sns"]["Message"] == '{"reg_id":"EVT-0001","attendee_id":"attendee-1","gate":"North"}'
+
+def test_kms_access_denied_returns_503_without_writes(aws, monkeypatch):
+    import boto3
+    import common.config as config
+    config.SIGNER = "kms"; config.KMS_KEY_ID = "test-key"
+    class FakeKms:
+        def verify_mac(self, **kwargs):
+            raise ClientError({"Error": {"Code": "AccessDeniedException", "Message": "denied"}}, "VerifyMac")
+    monkeypatch.setattr("common.signer.boto3.client", lambda service: FakeKms())
+    token = "eyJhIjoiYXR0ZW5kZWUtMSIsImV4cCI6OTk5OTk5OTk5OX0=.bWFj"
+    event = api_event("POST", "/api/checkin", {"request_id": "kms-denied", "gate": "A", "token": token})
+    status, result = parsed(load_handler("checkin")(event, None))
+    assert status == 503 and result["error"] == "signer_unavailable"
+    assert Repo().request("kms-denied") is None and Repo().audit_list(10) == []
+
+def test_kms_invalid_mac_is_an_invalid_scan(aws, monkeypatch):
+    import boto3
+    import common.config as config
+    config.SIGNER = "kms"; config.KMS_KEY_ID = "test-key"
+    exceptions = boto3.client("kms", region_name="us-east-1").exceptions
+    class FakeKms:
+        def verify_mac(self, **kwargs):
+            raise exceptions.KMSInvalidMacException({"Error": {"Code": "KMSInvalidMacException", "Message": "invalid"}}, "VerifyMac")
+    monkeypatch.setattr("common.signer.boto3.client", lambda service: FakeKms())
+    token = "eyJhIjoiYXR0ZW5kZWUtMSIsImV4cCI6OTk5OTk5OTk5OX0=.bWFj"
+    event = api_event("POST", "/api/checkin", {"request_id": "kms-invalid", "gate": "A", "token": token})
+    status, result = parsed(load_handler("checkin")(event, None))
+    assert status == 200 and result["result"] == "invalid"
