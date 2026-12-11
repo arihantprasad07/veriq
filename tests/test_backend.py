@@ -127,7 +127,9 @@ def test_stats_across_gates(aws):
 def test_notifier_failure_and_filtering(aws, monkeypatch, capsys):
     handler = load_handler("notifier")
     monkeypatch.setattr("common.config.NOTIFY_FAIL_RATE", 1.0)
-    with pytest.raises(RuntimeError): handler({"Records": []}, None)
+    qualifying = {"eventName": "INSERT", "dynamodb": {"NewImage": {"SK": {"S": "AUDIT"}, "action": {"S": "checkin"}, "result": {"S": "success"}, "reg_id": {"S": "EVT-1"}}}}
+    with pytest.raises(RuntimeError): handler({"Records": [qualifying]}, None)
+    assert handler({"Records": []}, None) == {"batchItemFailures": []}
     monkeypatch.setattr("common.config.NOTIFY_FAIL_RATE", 0.0)
     event = {"Records": [{"eventName": "INSERT", "dynamodb": {"NewImage": {"SK": {"S": "AUDIT"}, "action": {"S": "checkin"}, "result": {"S": "success"}, "reg_id": {"S": "EVT-1"}}}}, {"eventName": "INSERT", "dynamodb": {"NewImage": {"SK": {"S": "AUDIT"}, "action": {"S": "checkin"}, "result": {"S": "duplicate"}}}}, {"eventName": "MODIFY", "dynamodb": {"NewImage": {"SK": {"S": "AUDIT"}, "action": {"S": "checkin"}, "result": {"S": "success"}}}}, {"eventName": "INSERT", "dynamodb": {"NewImage": {"SK": {"S": "AUDIT"}, "action": {"S": "override"}, "result": {"S": "success"}}}}]}
     handler(event, None); output = capsys.readouterr().out
@@ -246,6 +248,19 @@ def test_notifier_sends_readable_email_and_compact_sns_message(aws, monkeypatch)
     override = {"eventName": "INSERT", "dynamodb": {"NewImage": {"SK": {"S": "AUDIT"}, "action": {"S": "override"}, "result": {"S": "success"}}}}
     handler({"Records": [override]}, None)
     assert len(sent) == 2
+
+def test_notifier_log_mode_needs_no_aws_region_or_clients(aws, monkeypatch, capsys):
+    import common.config as config
+    monkeypatch.setattr(config, "NOTIFY_MODE", "log")
+    monkeypatch.setattr(config, "NOTIFY_FAIL_RATE", 0.0)
+    monkeypatch.delenv("AWS_DEFAULT_REGION", raising=False)
+    monkeypatch.delenv("AWS_REGION", raising=False)
+    def unexpected_client(*args, **kwargs): raise AssertionError("log mode must not create an AWS client")
+    monkeypatch.setattr("boto3.client", unexpected_client)
+    record = {"eventName": "INSERT", "dynamodb": {"NewImage": {"SK": {"S": "AUDIT"}, "action": {"S": "checkin"}, "result": {"S": "success"}, "reg_id": {"S": "EVT-1"}, "attendee_id": {"S": "attendee-1"}, "gate": {"S": "North"}}}}
+    result = load_handler("notifier")({"Records": [record]}, None)
+    assert result == {"batchItemFailures": []}
+    assert '"event":"checkin_notification"' in capsys.readouterr().out
 
 def test_stats_reads_counters_consistently(aws):
     repo = Repo(); calls = {}
