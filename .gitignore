@@ -5,6 +5,7 @@ venv/
 .pytest_cache/
 .aws-sam/
 .local/
+*.pem
 .sam-cli/
 .pip-cache/
 .env

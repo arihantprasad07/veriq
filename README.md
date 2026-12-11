@@ -43,12 +43,13 @@ The demo server seeds 25 attendees, listens on `0.0.0.0:8000` over HTTPS, and pr
 
 Use your team's AWS account. Set a monthly budget alert in AWS Budgets before deploying.
 
-1. `sam validate --lint --template-file template.yaml --region us-east-1`
-2. `python scripts/deploy.py --stack-name veriq-demo --region us-east-1 --yes`
-3. `python scripts/make_users.py --stack-name veriq-demo --region us-east-1 --domain <team-domain> --yes`
-4. `python scripts/publish_web.py --stack-name veriq-demo --region us-east-1 --yes`
-5. Sign in to the deployed scanner, then run `python scripts/concurrency_check.py --base-url <api-url> --qr-token <fresh-token> --bearer-token <access-token>`.
-6. After the event, run `python scripts/teardown.py --stack-name veriq-demo --region us-east-1 --yes`.
+1. Create a monthly budget alert in AWS Budgets.
+2. `sam validate --lint --template-file template.yaml --region us-east-1`
+3. `python scripts/deploy.py --stack-name veriq-demo --region us-east-1 --yes`
+4. `python scripts/make_users.py --stack-name veriq-demo --region us-east-1 --domain <team-domain> --yes`
+5. `python scripts/publish_web.py --stack-name veriq-demo --region us-east-1 --yes`
+6. `python scripts/concurrency_check.py --base-url <api-url> --qr-token <fresh-token> --bearer-token <access-token>`
+7. `python scripts/teardown.py --stack-name veriq-demo --region us-east-1 --yes`
 
 The KMS key has a monthly fee; schedule it for deletion after the event.
 
