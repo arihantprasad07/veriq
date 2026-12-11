@@ -32,8 +32,8 @@ The demo server seeds 25 attendees, listens on `0.0.0.0:8000` over HTTPS, and pr
 
 1. Start the server with `scripts\demo.ps1` or `bash scripts/demo.sh`.
 2. Open a printed URL and sign in as Scanner: `scanner1` / `scanner1-demo`.
-3. Register an attendee and scan the QR pass shown on screen.
-4. Scan the same pass again; the duplicate is flagged.
+3. On a second device (phone or laptop) open the same URL, register an attendee and keep the QR pass on screen. This is the attendee.
+4. On the volunteer phone, signed in as Scanner, point the camera at the attendee's QR pass. Scan it again to see the duplicate flagged.
 5. Enter a changed token; the forged pass is rejected.
 6. Sign in as Organizer: `organizer1` / `organizer1-demo`, then open Dashboard.
 7. Override the duplicate and enter a reason.
