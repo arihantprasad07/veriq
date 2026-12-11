@@ -1,4 +1,3 @@
-"""Threaded local HTTP server that routes to the production Lambda handlers."""
 from __future__ import annotations
 import argparse
 import ipaddress
@@ -22,7 +21,7 @@ WEB_ROOT = ROOT / "web"
 LOCAL_DIR = ROOT / ".local"
 
 def lan_ipv4_addresses() -> list[str]:
-    """Return usable IPv4 addresses for URLs reachable on the local network."""
+
     try:
         records = socket.getaddrinfo(socket.gethostname(), None, family=socket.AF_INET)
     except OSError:
@@ -32,8 +31,11 @@ def lan_ipv4_addresses() -> list[str]:
 
 class LocalServer:
     def __init__(self, host: str = "127.0.0.1", port: int = 0, https: bool = False) -> None:
-        self._old_env = {key: os.environ.get(key) for key in ("AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY", "AWS_DEFAULT_REGION", "AWS_REGION", "AWS_EC2_METADATA_DISABLED", "TABLE_NAME", "SIGNER", "NOTIFY_MODE")}
-        os.environ.update({"AWS_ACCESS_KEY_ID": "local-only", "AWS_SECRET_ACCESS_KEY": "local-only", "AWS_DEFAULT_REGION": "us-east-1", "AWS_REGION": "us-east-1", "AWS_EC2_METADATA_DISABLED": "true", "TABLE_NAME": "veriq-local-events", "SIGNER": "local", "NOTIFY_MODE": "log"})
+        keys = ("AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY", "AWS_SESSION_TOKEN", "AWS_PROFILE", "AWS_DEFAULT_REGION", "AWS_REGION", "AWS_EC2_METADATA_DISABLED", "TABLE_NAME", "SIGNER", "NOTIFY_MODE")
+        self._old_env = {key: os.environ.get(key) for key in keys}
+        for key in ("AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY", "AWS_SESSION_TOKEN", "AWS_PROFILE"):
+            os.environ.pop(key, None)
+        os.environ.update({"AWS_DEFAULT_REGION": "us-east-1", "AWS_REGION": "us-east-1", "AWS_EC2_METADATA_DISABLED": "true", "TABLE_NAME": "veriq-local-events", "SIGNER": "local", "NOTIFY_MODE": "log"})
         self._mock = mock_aws()
         self._mock.start()
         from common import config
@@ -42,16 +44,15 @@ class LocalServer:
         self._old_config = (config.TABLE_NAME, config.SIGNER, config.NOTIFY_MODE, config.NOTIFY_FAIL_RATE)
         config.TABLE_NAME = "veriq-local-events"; config.SIGNER = "local"; config.NOTIFY_MODE = "log"; config.NOTIFY_FAIL_RATE = 0.0
         import boto3
-        self.client = boto3.client("dynamodb", region_name="us-east-1")
-        create_table(self.client, "veriq-local-events")
+        client = boto3.client("dynamodb", region_name="us-east-1")
+        create_table(client, "veriq-local-events")
         self.handlers = {name: load_handler(name) for name in ("register", "lookup", "checkin", "override", "stats", "audit", "roster", "notifier")}
         self.tokens: dict[str, dict[str, Any]] = {}
         self.dlq: list[dict[str, Any]] = []
         self._lock = threading.RLock()
         self._threads: list[threading.Thread] = []
-        self.https = https
         self.httpd = ThreadingHTTPServer((host, port), self._handler_type())
-        self.httpd.app = self  # type: ignore[attr-defined]
+        self.httpd.app = self  
         if https:
             self._enable_https()
 
@@ -66,7 +67,6 @@ class LocalServer:
             def __init__(self, *args, **kwargs):
                 super().__init__(*args, directory=str(WEB_ROOT), **kwargs)
             def log_message(self, format: str, *args: Any) -> None:
-                # Avoid logging paths that could contain request values.
                 return
             def translate_path(self, path: str) -> str:
                 requested = unquote(urlsplit(path).path).lstrip("/") or "index.html"
@@ -203,12 +203,10 @@ class LocalServer:
             else: os.environ[key] = value
 
 def print_seed(rows: list[dict[str, str]]) -> None:
-    print("Registration ID  QR token")
-    print("---------------  --------")
-    for row in rows: print(f"{row['reg_id']:<15}  {row['token']}")
+    print(f"Seeded {len(rows)} attendees")
 
 def main(argv: list[str] | None = None) -> None:
-    parser = argparse.ArgumentParser(description="Run VerIQ's offline local demo")
+    parser = argparse.ArgumentParser(description="Run the local demo")
     parser.add_argument("--host", default="0.0.0.0")
     parser.add_argument("--port", type=int, default=8000)
     parser.add_argument("--https", action="store_true")
@@ -227,6 +225,7 @@ def main(argv: list[str] | None = None) -> None:
     else:
         print("No LAN IPv4 address found. Connect to Wi-Fi/hotspot, then check the laptop's network address.")
     if args.https: print(f"Self-signed certificate: {LOCAL_DIR / 'server-cert.pem'}")
+    print("Demo sign-ins: scanner1 / scanner1-demo; organizer1 / organizer1-demo")
     try:
         while True: time.sleep(1)
     except KeyboardInterrupt:
