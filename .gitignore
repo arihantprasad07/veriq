@@ -4,6 +4,7 @@ __pycache__/
 venv/
 .pytest_cache/
 .aws-sam/
+.local/
 .env
 .env.*
 *.zip

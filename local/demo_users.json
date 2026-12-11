@@ -1,0 +1,5 @@
+{
+  "scanner1": {"password": "scanner1-demo", "groups": ["Scanner"]},
+  "scanner2": {"password": "scanner2-demo", "groups": ["Scanner"], "string_groups": true},
+  "organizer1": {"password": "organizer1-demo", "groups": ["Organizer"]}
+}

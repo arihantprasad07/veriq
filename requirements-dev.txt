@@ -3,3 +3,4 @@ moto[dynamodb,kms,sqs]
 pytest
 segno
 PyJWT
+cryptography
