@@ -445,6 +445,8 @@ Resources:
             Condition:
               StringEquals: {AWS:SourceArn: !Sub 'arn:${AWS::Partition}:cloudfront::${AWS::AccountId}:distribution/${WebDistribution}'}
 Outputs:
+  DistributionId:
+    Value: !Ref WebDistribution
   ApiUrl:
     Value: !Sub 'https://${HttpApi}.execute-api.${AWS::Region}.${AWS::URLSuffix}/${StageName}'
   CloudFrontUrl:
