@@ -27,7 +27,7 @@ function groupsFrom(value) {
   try {
     const parsed = JSON.parse(text);
     if (Array.isArray(parsed)) return parsed.map(String);
-  } catch (_) { /* HTTP authorizers may stringify arrays without quoted members. */ }
+  } catch (_) {  }
   return text.replace(/[\[\]]/g, "").split(/[\s,]+/).filter(Boolean);
 }
 
@@ -44,12 +44,12 @@ function saveSession(token, user) {
   try {
     sessionStorage.setItem("veriq-token", token);
     sessionStorage.setItem("veriq-user", JSON.stringify(user));
-  } catch (_) { /* Private browsing can disable session storage. */ }
+  } catch (_) {  }
 }
 
 function clearSession() {
   state.token = null; state.user = null;
-  try { sessionStorage.removeItem("veriq-token"); sessionStorage.removeItem("veriq-user"); } catch (_) { /* Best effort. */ }
+  try { sessionStorage.removeItem("veriq-token"); sessionStorage.removeItem("veriq-user"); } catch (_) {  }
   location.hash = "#/login";
 }
 
@@ -128,7 +128,7 @@ async function putStore(store, value) {
         const items = fallbackRead("queue").filter(item => item.request_id !== value.request_id);
         items.push(value); memoryStore.queue.set(value.request_id, value);
         localStorage.setItem("veriq-queue", JSON.stringify(items));
-      } catch (_) { /* Memory remains as the last fallback. */ }
+      } catch (_) {  }
     }
   }
 }
@@ -146,7 +146,7 @@ async function deleteStore(store, key) {
       try {
         const items = fallbackRead("queue").filter(item => item.request_id !== key);
         memoryStore.queue.delete(key); localStorage.setItem("veriq-queue", JSON.stringify(items));
-      } catch (_) { /* Memory remains as the last fallback. */ }
+      } catch (_) {  }
     }
   }
 }
@@ -161,7 +161,7 @@ async function clearStore(store) {
     });
   } catch (_) {
     if (store === "queue") {
-      try { localStorage.setItem("veriq-queue", "[]"); } catch (_) { /* Memory remains as the last fallback. */ }
+      try { localStorage.setItem("veriq-queue", "[]"); } catch (_) {  }
     }
   }
 }
@@ -361,7 +361,7 @@ document.querySelector("#result-override").addEventListener("click", async event
   try {
     const result = await api("/api/override", jsonOptions("POST", { reg_id: resultReg, gate: input?.gate || "Main", reason: reason.trim(), request_id: crypto.randomUUID() }));
     if (result.status === 200) showResult("success", result.data, input);
-  } catch (_) { /* Keep the duplicate result visible if the network is unavailable. */ }
+  } catch (_) {  }
 });
 
 function decodeUntrustedToken(token) {
@@ -468,7 +468,9 @@ async function startCamera(video, message) {
           }
         }
         if (!state.detector) {
-          canvas.width = video.videoWidth; canvas.height = video.videoHeight;
+          const scale = Math.min(1, 640 / video.videoWidth);
+          canvas.width = Math.round(video.videoWidth * scale);
+          canvas.height = Math.round(video.videoHeight * scale);
           context.drawImage(video, 0, 0, canvas.width, canvas.height);
           const imageData = context.getImageData(0, 0, canvas.width, canvas.height);
           const code = window.jsQR(imageData.data, canvas.width, canvas.height, { inversionAttempts: "dontInvert" });
@@ -498,8 +500,8 @@ function renderScan() {
   const gateField = el("label", undefined, "field"); gateField.append(el("span", "Gate"));
   const gate = document.createElement("select"); gate.id = "gate-select";
   for (const value of ["Main", "North", "South", "East", "West"]) { const option = el("option", value); option.value = value; gate.append(option); }
-  try { gate.value = localStorage.getItem("veriq-gate") || "Main"; } catch (_) { /* Use Main. */ }
-  gate.addEventListener("change", () => { try { localStorage.setItem("veriq-gate", gate.value); } catch (_) { /* Optional preference. */ } });
+  try { gate.value = localStorage.getItem("veriq-gate") || "Main"; } catch (_) {  }
+  gate.addEventListener("change", () => { try { localStorage.setItem("veriq-gate", gate.value); } catch (_) {  } });
   gateField.append(gate); panel.append(gateField);
   const videoWrap = el("div", undefined, "video-wrap"); const video = document.createElement("video"); video.setAttribute("playsinline", ""); video.setAttribute("aria-label", "QR camera preview"); videoWrap.append(video); panel.append(videoWrap);
   const cameraMessage = el("p", "Camera is stopped until you choose Start camera.", "message"); panel.append(cameraMessage);
