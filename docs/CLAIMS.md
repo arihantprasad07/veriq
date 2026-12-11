@@ -18,5 +18,5 @@
 | Audit trail | `common/repo.py`, handlers, tests | done |
 | DynamoDB point-in-time recovery | SAM stage | pending |
 | WAF/throttling | SAM stage | pending |
-| Phone camera scanning | frontend stage | pending |
+| Phone camera scanning | `web/app.js` uses BarcodeDetector with bundled jsQR fallback; phone camera behavior not yet exercised | pending device verification |
 | SAM stack validation and deployment | `template.yaml`; basic `sam validate` passed, cfn-lint blocked by Windows application control; not deployed | pending lint and account deployment |
