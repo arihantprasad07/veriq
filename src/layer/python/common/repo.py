@@ -30,11 +30,8 @@ class Repo:
         return self.table.get_item(Key={"PK": pk, "SK": sk}, ConsistentRead=consistent).get("Item")
 
     def allocate_registration(self) -> int:
-        result = self.table.update_item(Key={"PK": "STATS", "SK": "TOTAL"}, UpdateExpression="ADD registered :one", ExpressionAttributeValues={":one": 1}, ReturnValues="UPDATED_NEW")
-        return int(result["Attributes"]["registered"])
-
-    def decrement_registration(self) -> None:
-        self.table.update_item(Key={"PK": "STATS", "SK": "TOTAL"}, UpdateExpression="ADD registered :minus_one", ExpressionAttributeValues={":minus_one": -1})
+        result = self.table.update_item(Key={"PK": "STATS", "SK": "SEQ"}, UpdateExpression="ADD seq :one", ExpressionAttributeValues={":one": 1}, ReturnValues="UPDATED_NEW")
+        return int(result["Attributes"]["seq"])
 
     def _transact(self, items: list[dict[str, Any]]) -> None:
         retryable = {"TransactionConflict", "ThrottlingError", "ProvisionedThroughputExceeded"}
@@ -58,6 +55,7 @@ class Repo:
         self._transact([
             {"Put": {"TableName": self.name, "Item": {k: {"S": str(v)} for k, v in item.items()}, "ConditionExpression": "attribute_not_exists(PK)"}},
             {"Put": {"TableName": self.name, "Item": {k: {"S": str(v)} for k, v in reg.items()}, "ConditionExpression": "attribute_not_exists(PK)"}},
+            {"Update": {"TableName": self.name, "Key": {"PK": {"S": "STATS"}, "SK": {"S": "TOTAL"}}, "UpdateExpression": "ADD registered :one", "ExpressionAttributeValues": {":one": {"N": "1"}}}},
         ])
 
     def attendee_by_reg(self, reg_id: str) -> dict[str, Any] | None:
@@ -131,3 +129,4 @@ def create_table(client: Any, name: str) -> None:
     client.create_table(TableName=name, KeySchema=[{"AttributeName": "PK", "KeyType": "HASH"}, {"AttributeName": "SK", "KeyType": "RANGE"}], AttributeDefinitions=[{"AttributeName": "PK", "AttributeType": "S"}, {"AttributeName": "SK", "AttributeType": "S"}, {"AttributeName": "GSI1PK", "AttributeType": "S"}, {"AttributeName": "GSI1SK", "AttributeType": "S"}], GlobalSecondaryIndexes=[{"IndexName": "GSI1", "KeySchema": [{"AttributeName": "GSI1PK", "KeyType": "HASH"}, {"AttributeName": "GSI1SK", "KeyType": "RANGE"}], "Projection": {"ProjectionType": "ALL"}}], BillingMode="PAY_PER_REQUEST")
     resource = boto3.resource("dynamodb", region_name=client.meta.region_name)
     resource.Table(name).put_item(Item={"PK": "STATS", "SK": "TOTAL", "registered": 0, "checked_in": 0, "flagged": 0})
+    resource.Table(name).put_item(Item={"PK": "STATS", "SK": "SEQ", "seq": 0})

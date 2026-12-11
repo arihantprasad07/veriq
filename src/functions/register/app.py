@@ -17,14 +17,7 @@ def _handler(event: dict[str, Any], context: Any) -> dict[str, Any]:
     repo = Repo(); sequence = repo.allocate_registration(); reg_id = f"EVT-{sequence:04d}"
     attendee_id = str(uuid.uuid4())
     item = {"PK": f"ATT#{attendee_id}", "SK": "PROFILE", "attendee_id": attendee_id, "reg_id": reg_id, "name": name, "email": email, "created_at": utc_now()}
-    try:
-        repo.register(item)
-    except Exception:
-        try:
-            repo.decrement_registration()
-        except Exception:
-            pass
-        raise
+    repo.register(item)
     token = make_token(attendee_id)
     qr = segno.make(token, error="M")
     stream = io.BytesIO(); qr.save(stream, kind="svg", xmldecl=False, scale=4, border=2)

@@ -203,12 +203,16 @@ def test_conditional_failure_is_not_retried_and_duplicate_path_works(aws, monkey
     _, result = parsed(handler(api_event("POST", "/api/checkin", {"request_id": "loser", "gate": "B", "token": attendee["qr_token"]}), None))
     assert result["result"] == "duplicate" and client.calls == 2
 
-def test_register_failure_rolls_back_registered_counter(aws, monkeypatch):
+def test_register_failure_leaves_sequence_gap_but_counts_only_created_attendees(aws, monkeypatch):
+    original_register = Repo.register
     def fail(*args, **kwargs): raise RuntimeError("injected registration failure")
     monkeypatch.setattr(Repo, "register", fail)
     status, result = register()
     assert status == 500 and result["error"] == "internal"
-    assert Repo().stats()["registered"] == 0
+    monkeypatch.setattr(Repo, "register", original_register)
+    next_status, attendee = register("Grace Hopper", "grace@example.com")
+    assert next_status == 201 and attendee["reg_id"] == "EVT-0002"
+    assert Repo().stats()["registered"] == 1
 
 def test_audit_endpoint_shapes_items_and_hides_email(aws):
     _, attendee = register()

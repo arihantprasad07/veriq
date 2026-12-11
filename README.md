@@ -45,7 +45,7 @@ docs/                      Implementation claims
 
 ## Known limitations
 
-- Registration IDs can have gaps if registration fails after its ID is allocated; the registered counter is rolled back best-effort.
+- Registration IDs can have gaps if registration fails after sequence allocation; the registered count increments atomically only when the attendee and registration index are created.
 - Passes expire after 30 days by default; `QR_TTL_HOURS` is set per event.
 - The single `STATS/TOTAL` counter item can conflict under heavy load. The backend retries transaction conflicts; sharding is the next step for very large events.
 - The single `GSI1PK` value `AUDIT` can become a hot key at very large scale; it is suitable for thousands of scans.
