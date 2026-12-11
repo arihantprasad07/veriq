@@ -1,10 +1,11 @@
-# Implementation claims
+# VerIQ implementation claims
 
 | Claim | Where proven | Status |
 | --- | --- | --- |
 | Signed QR with registration-ID fallback | `common/signer.py`, `functions/checkin/app.py`, tests | done |
 | Forged QR rejected before any database read | `functions/checkin/app.py`, tests | done |
-| Atomic check-in (simultaneous scans: one wins) | `common/repo.py`, tests | done |
+| Atomic check-in (simultaneous scans: one wins) | `common/repo.py`, moto tests; real DynamoDB: `scripts/concurrency_check.py` after deployment | done (moto tests); real-DynamoDB check pending (scripts/concurrency_check.py after deployment) |
+| Safe retries on transaction conflict | `common/repo.py`, injected-conflict tests | done |
 | Retry-safe scans via request ID | `common/repo.py`, tests | done |
 | Scanner/Organizer roles | `common/auth.py`, handlers, tests | done |
 | Duplicate or shared QR flagged, name shown, organizer override logged in audit | check-in/override handlers, tests | done |

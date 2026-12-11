@@ -1,4 +1,4 @@
-# AI usage disclosure
+# VerIQ AI usage disclosure
 
 This project was planned with Claude. Code was generated with OpenAI Codex, directed by the team.
 

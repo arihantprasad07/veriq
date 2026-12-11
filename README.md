@@ -1,4 +1,4 @@
-# Event Check-In & Attendance Tracker
+# VerIQ — Event Check-In & Attendance Tracker
 
 A serverless attendance tracker for a cloud hackathon. Attendees receive a signed QR pass; Scanner volunteers scan it or enter a registration ID, while Organizers can review live counts and audit events.
 
@@ -42,3 +42,14 @@ docs/                      Implementation claims
 3. Pending — frontend
 4. Pending — local server and integration
 5. Pending — deployment and operational hardening
+
+## Known limitations
+
+- Registration IDs can have gaps if registration fails after its ID is allocated; the registered counter is rolled back best-effort.
+- The single `STATS/TOTAL` counter item can conflict under heavy load. The backend retries transaction conflicts; sharding is the next step for very large events.
+- KMS HMAC verification requires one KMS call per QR verification.
+- Offline scanning is planned, not built.
+
+## What the tests prove
+
+The moto tests cover handler behavior and transaction retries, but moto serializes calls and its thread behavior does not prove real DynamoDB concurrency. Real-DynamoDB concurrency is only proven by running `scripts/concurrency_check.py` against a deployed API; that check has not been run in this stage.
