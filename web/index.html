@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#10233f">
+  <title>VerIQ check-in</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="#/register" aria-label="VerIQ home">VerIQ</a>
+    <nav aria-label="Main navigation">
+      <a href="#/register">Register</a><a href="#/login">Login</a><a href="#/scan">Scan</a><a href="#/dashboard">Dashboard</a>
+    </nav>
+  </header>
+  <main id="app" tabindex="-1" aria-live="polite"></main>
+  <section id="result" class="result-overlay" aria-live="assertive" aria-modal="true" role="dialog" hidden>
+    <div class="result-card"><p id="result-label" class="eyebrow"></p><h1 id="result-name"></h1><p id="result-reg"></p><p id="result-gate"></p><p id="result-time"></p><button id="result-override" class="button dark" hidden>Override (stolen/shared pass)</button><button id="result-dismiss" class="button dark">Done</button></div>
+  </section>
+  <script type="module" src="/app.js"></script>
+</body>
+</html>
