@@ -48,9 +48,10 @@ docs/                      Implementation claims
 - Registration IDs can have gaps if registration fails after its ID is allocated; the registered counter is rolled back best-effort.
 - Passes expire after 30 days by default; `QR_TTL_HOURS` is set per event.
 - The single `STATS/TOTAL` counter item can conflict under heavy load. The backend retries transaction conflicts; sharding is the next step for very large events.
+- The single `GSI1PK` value `AUDIT` can become a hot key at very large scale; it is suitable for thousands of scans.
 - KMS HMAC verification requires one KMS call per QR verification.
 - Offline scanning is planned, not built.
 
 ## What the tests prove
 
-The moto tests cover handler behavior and transaction retries, but moto serializes calls and its thread behavior does not prove real DynamoDB concurrency. Real-DynamoDB concurrency is only proven by running `scripts/concurrency_check.py` against a deployed API; that check has not been run in this stage.
+The deterministic stale-read test under moto proves that DynamoDB's conditional write allows only one of two previously read attendee records to be checked in. Moto does not reliably model a simultaneous thread race, so that test is opt-in with `RUN_THREAD_RACE=1`. Real-DynamoDB concurrency is only proven by running `scripts/concurrency_check.py` against a deployed API; that check has not been run in this stage.
