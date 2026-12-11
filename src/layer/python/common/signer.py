@@ -4,6 +4,7 @@ import base64
 import hashlib
 import hmac
 import json
+import os
 import time
 from typing import Any
 import boto3
@@ -17,7 +18,10 @@ def _unb64(data: str) -> bytes:
 
 class LocalSigner:
     def __init__(self, secret: str | bytes | None = None) -> None:
-        self.secret = (secret or config.LOCAL_QR_SECRET).encode() if isinstance(secret or config.LOCAL_QR_SECRET, str) else secret
+        if os.getenv("AWS_LAMBDA_FUNCTION_NAME") and os.getenv("ALLOW_LOCAL_SIGNER") != "1":
+            raise RuntimeError("LocalSigner is disabled in Lambda; configure KMS signing or explicitly set ALLOW_LOCAL_SIGNER=1")
+        selected_secret = config.LOCAL_QR_SECRET if secret is None else secret
+        self.secret = selected_secret.encode("utf-8") if isinstance(selected_secret, str) else selected_secret
     def sign(self, payload_bytes: bytes) -> bytes:
         return hmac.new(self.secret, payload_bytes, hashlib.sha256).digest()
     def verify(self, payload_bytes: bytes, mac: bytes) -> bool:

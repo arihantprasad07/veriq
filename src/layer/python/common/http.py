@@ -9,7 +9,7 @@ class HttpError(Exception):
         super().__init__(message); self.status = status; self.error = error; self.message = message
 
 def response(status: int, body: dict[str, Any]) -> dict[str, Any]:
-    return {"statusCode": status, "headers": {"content-type": "application/json"}, "body": json.dumps(body, separators=(",", ":"))}
+    return {"statusCode": status, "headers": {"content-type": "application/json", "cache-control": "no-store"}, "body": json.dumps(body, separators=(",", ":"))}
 
 def body(event: dict[str, Any]) -> dict[str, Any]:
     try:

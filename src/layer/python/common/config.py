@@ -17,7 +17,7 @@ def number(name: str, default: float = 0.0) -> float:
     except ValueError:
         return default
 
-TABLE_NAME = setting("TABLE_NAME", "event-checkin")
+TABLE_NAME = setting("TABLE_NAME", "veriq-events")
 SIGNER = setting("SIGNER", "local")
 KMS_KEY_ID = setting("KMS_KEY_ID")
 LOCAL_QR_SECRET = setting("LOCAL_QR_SECRET", "development-only-change-me")
