@@ -1,0 +1,5 @@
+boto3
+moto[dynamodb,kms,sqs]
+pytest
+segno
+PyJWT
