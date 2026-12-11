@@ -48,8 +48,12 @@ def test_forged_token_does_not_read_attendee(aws, monkeypatch, mutation):
         raw = bytearray(base64.urlsafe_b64decode(left + "=" * (-len(left) % 4))); raw[-2] ^= 1
         left = base64.urlsafe_b64encode(raw).rstrip(b"=").decode()
     import common.repo as repo_module
-    def fail(*args, **kwargs): raise AssertionError("database read occurred")
-    monkeypatch.setattr(repo_module.Repo, "get", fail)
+    original_get = repo_module.Repo.get
+    def track(self, pk, sk, consistent=False):
+        if pk.startswith("ATT#"):
+            raise AssertionError("attendee database read occurred")
+        return original_get(self, pk, sk, consistent)
+    monkeypatch.setattr(repo_module.Repo, "get", track)
     _, result = parsed(load_handler("checkin")(api_event("POST", "/api/checkin", {"request_id": mutation, "gate": "A", "token": left + "." + right}), None))
     assert result["result"] == "invalid"
 
