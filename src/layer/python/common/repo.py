@@ -118,7 +118,7 @@ class Repo:
         return result
 
     def stats(self) -> dict[str, Any]:
-        result = self.table.query(KeyConditionExpression=Key("PK").eq("STATS"))
+        result = self.table.query(KeyConditionExpression=Key("PK").eq("STATS"), ConsistentRead=True)
         total = next((x for x in result.get("Items", []) if x["SK"] == "TOTAL"), {})
         gates = {x["SK"][5:]: int(x.get("checked_in", 0)) for x in result.get("Items", []) if x["SK"].startswith("GATE#")}
         registered, checked = int(total.get("registered", 0)), int(total.get("checked_in", 0))

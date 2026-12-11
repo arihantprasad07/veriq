@@ -247,6 +247,16 @@ def test_notifier_sends_readable_email_and_compact_sns_message(aws, monkeypatch)
     handler({"Records": [override]}, None)
     assert len(sent) == 2
 
+def test_stats_reads_counters_consistently(aws):
+    repo = Repo(); calls = {}
+    class Table:
+        def query(self, **kwargs):
+            calls.update(kwargs)
+            return {"Items": [{"SK": "TOTAL", "registered": 0, "checked_in": 0, "flagged": 0}]}
+    repo.table = Table()
+    assert repo.stats()["registered"] == 0
+    assert calls["ConsistentRead"] is True
+
 def test_kms_access_denied_returns_503_without_writes(aws, monkeypatch):
     import boto3
     import common.config as config
