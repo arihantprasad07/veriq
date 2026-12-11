@@ -129,7 +129,7 @@ def test_notifier_failure_and_filtering(aws, monkeypatch, capsys):
     monkeypatch.setattr("common.config.NOTIFY_FAIL_RATE", 1.0)
     with pytest.raises(RuntimeError): handler({"Records": []}, None)
     monkeypatch.setattr("common.config.NOTIFY_FAIL_RATE", 0.0)
-    event = {"Records": [{"eventName": "INSERT", "dynamodb": {"NewImage": {"SK": {"S": "AUDIT"}, "result": {"S": "success"}, "reg_id": {"S": "EVT-1"}}}}, {"eventName": "INSERT", "dynamodb": {"NewImage": {"SK": {"S": "AUDIT"}, "result": {"S": "duplicate"}}}}, {"eventName": "MODIFY", "dynamodb": {"NewImage": {"SK": {"S": "AUDIT"}, "result": {"S": "success"}}}}]}
+    event = {"Records": [{"eventName": "INSERT", "dynamodb": {"NewImage": {"SK": {"S": "AUDIT"}, "action": {"S": "checkin"}, "result": {"S": "success"}, "reg_id": {"S": "EVT-1"}}}}, {"eventName": "INSERT", "dynamodb": {"NewImage": {"SK": {"S": "AUDIT"}, "action": {"S": "checkin"}, "result": {"S": "duplicate"}}}}, {"eventName": "MODIFY", "dynamodb": {"NewImage": {"SK": {"S": "AUDIT"}, "action": {"S": "checkin"}, "result": {"S": "success"}}}}, {"eventName": "INSERT", "dynamodb": {"NewImage": {"SK": {"S": "AUDIT"}, "action": {"S": "override"}, "result": {"S": "success"}}}}]}
     handler(event, None); output = capsys.readouterr().out
     assert output.count("checkin_notification") == 1
 
@@ -239,10 +239,13 @@ def test_notifier_sends_readable_email_and_compact_sns_message(aws, monkeypatch)
         def send_email(self, **kwargs): sent["email"] = kwargs
         def publish(self, **kwargs): sent["sns"] = kwargs
     monkeypatch.setattr("boto3.client", lambda service: FakeClient())
-    record = {"eventName": "INSERT", "dynamodb": {"NewImage": {"SK": {"S": "AUDIT"}, "result": {"S": "success"}, "name": {"S": "Ada Lovelace"}, "email": {"S": "ada@example.com"}, "reg_id": {"S": "EVT-0001"}, "attendee_id": {"S": "attendee-1"}, "gate": {"S": "North"}, "time": {"S": "2026-01-01T10:00:00Z"}}}}
+    record = {"eventName": "INSERT", "dynamodb": {"NewImage": {"SK": {"S": "AUDIT"}, "action": {"S": "checkin"}, "result": {"S": "success"}, "name": {"S": "Ada Lovelace"}, "email": {"S": "ada@example.com"}, "reg_id": {"S": "EVT-0001"}, "attendee_id": {"S": "attendee-1"}, "gate": {"S": "North"}, "time": {"S": "2026-01-01T10:00:00Z"}}}}
     handler({"Records": [record]}, None)
     assert sent["email"]["Message"]["Body"]["Text"]["Data"] == "Hi Ada Lovelace, you are checked in at gate North at 2026-01-01T10:00:00Z."
     assert sent["sns"]["Message"] == '{"reg_id":"EVT-0001","attendee_id":"attendee-1","gate":"North"}'
+    override = {"eventName": "INSERT", "dynamodb": {"NewImage": {"SK": {"S": "AUDIT"}, "action": {"S": "override"}, "result": {"S": "success"}}}}
+    handler({"Records": [override]}, None)
+    assert len(sent) == 2
 
 def test_kms_access_denied_returns_503_without_writes(aws, monkeypatch):
     import boto3

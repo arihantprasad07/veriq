@@ -13,7 +13,7 @@ def handler(event: dict[str, Any], context: Any) -> dict[str, Any]:
     for record in event.get("Records", []):
         if record.get("eventName") != "INSERT": continue
         image = record.get("dynamodb", {}).get("NewImage", {})
-        if image.get("SK", {}).get("S") != "AUDIT" or image.get("result", {}).get("S") != "success": continue
+        if image.get("SK", {}).get("S") != "AUDIT" or image.get("action", {}).get("S") != "checkin" or image.get("result", {}).get("S") != "success": continue
         detail = image.get("detail", {}).get("S", "{}")
         attendee = {key: image.get(key, {}).get("S", "") for key in ("attendee_id", "reg_id")}
         name = image.get("name", {}).get("S", "Attendee")
