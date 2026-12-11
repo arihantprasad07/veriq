@@ -17,6 +17,15 @@ def test_static_frontend_files_and_runtime_config_exist_and_parse():
     assert set(config) == {"mode", "region", "clientId", "apiBase"}
     assert config["mode"] in {"local", "cognito"}
 
+def test_vendored_jsqr_camera_fallback_is_loaded():
+    vendor = WEB / "vendor" / "jsQR.js"
+    html = (WEB / "index.html").read_text(encoding="utf-8")
+    app = (WEB / "app.js").read_text(encoding="utf-8")
+    assert vendor.is_file()
+    assert re.search(r'<script\s+src=["\'](?:/)?vendor/jsQR\.js["\']', html)
+    assert "BarcodeDetector" in app
+    assert "jsQR" in app
+
 def test_static_frontend_has_no_cdn_urls():
     for path in WEB.glob("*"):
         if path.suffix.lower() not in {".html", ".js", ".css"}: continue

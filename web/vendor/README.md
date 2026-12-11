@@ -1,3 +1,3 @@
-VerIQ uses the built-in BarcodeDetector API for QR camera reads when the browser provides it.
+VerIQ bundles jsQR 1.4.0 as a local UMD script. The scanner prefers the browser's `BarcodeDetector` API and uses jsQR as its QR decoding fallback. Both files are served locally, so camera decoding does not depend on a CDN or network access to a third party.
 
-No vendored jsQR copy is included because npm was unavailable in the build environment. When BarcodeDetector is unavailable or camera access is denied, use the always-visible registration-ID field or paste the QR token manually.
+Camera access still requires permission and a secure context (HTTPS or localhost). Phone camera use is unverified until tested on a phone. Manual registration-ID and token entry remain available if camera access or QR decoding fails.

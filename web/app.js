@@ -7,7 +7,7 @@ const state = {
   user: null,
   camera: null,
   detector: null,
-  scanFrame: 0,
+  scanTimer: 0,
   lastScan: "",
   lastScanAt: 0,
   clearTimer: 0,
@@ -243,8 +243,8 @@ function storeTimeout(fn, ms) { const id = setTimeout(fn, ms); state.timers.push
 function clearViewResources() {
   for (const id of state.timers) { clearTimeout(id); clearInterval(id); }
   state.timers = [];
-  cancelAnimationFrame(state.scanFrame); state.scanFrame = 0;
-  if (state.camera) { for (const track of state.camera.getTracks()) track.stop(); state.camera = null; }
+  clearTimeout(state.scanTimer); state.scanTimer = 0;
+  stopCamera();
   overlay.hidden = true; overlay.className = "result-overlay";
   clearTimeout(state.clearTimer);
 }
@@ -410,30 +410,83 @@ async function submitScan(value, type) {
   }
 }
 
+function stopCamera() {
+  clearTimeout(state.scanTimer); state.scanTimer = 0;
+  const stream = state.camera; state.camera = null; state.detector = null;
+  if (stream) for (const track of stream.getTracks()) track.stop();
+}
+
+async function tokenFound(raw, message) {
+  if (typeof raw !== "string" || !raw) return;
+  const now = Date.now();
+  if (raw === state.lastScan && now - state.lastScanAt < 3000) return;
+  state.lastScan = raw; state.lastScanAt = now;
+  await submitScan(raw, "token");
+  if (state.camera) message.textContent = "Camera ready. Point it at a QR pass.";
+}
+
 async function startCamera(video, message) {
-  if (!("BarcodeDetector" in window)) { message.textContent = "This browser does not provide QR camera decoding. Use the manual registration ID or QR token field below."; return; }
-  if (!navigator.mediaDevices?.getUserMedia) { message.textContent = "Camera access is unavailable. Use manual entry below."; return; }
+  if (state.camera) stopCamera();
+  if (!window.isSecureContext) { message.textContent = "Camera access requires a secure context. Open this page over HTTPS or on localhost, then allow camera access."; return; }
+  if (!navigator.mediaDevices?.getUserMedia) { message.textContent = "Camera access is unavailable in this browser. Use the manual registration ID or token field below."; return; }
+  const canvas = document.createElement("canvas");
+  const context = canvas.getContext("2d", { willReadFrequently: true });
+  if (!context) { message.textContent = "Camera frame decoding is unavailable. Use the manual registration ID or token field below."; return; }
+  state.detector = null;
+  if (typeof window.BarcodeDetector === "function") {
+    try { state.detector = new window.BarcodeDetector({ formats: ["qr_code"] }); }
+    catch (_) { state.detector = null; }
+  }
+  if (!state.detector && typeof window.jsQR !== "function") {
+    message.textContent = "QR decoding is unavailable because the bundled fallback did not load. Use the manual registration ID or token field below.";
+    return;
+  }
   try {
-    state.detector = new BarcodeDetector({ formats: ["qr_code"] });
-    state.camera = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" } }, audio: false });
-    video.srcObject = state.camera; await video.play(); message.textContent = "Camera ready. Point it at a QR pass.";
+    state.camera = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" }, audio: false });
+    const stream = state.camera;
+    for (const track of stream.getTracks()) track.addEventListener("ended", () => {
+      if (state.camera === stream) {
+        stopCamera(); message.textContent = "Camera stopped. Start it again or use manual entry.";
+      }
+    }, { once: true });
+    video.srcObject = stream; await video.play();
+    message.textContent = state.detector ? "Camera ready. Point it at a QR pass." : "Camera ready. Using the bundled QR fallback.";
     const frame = async () => {
       if (!state.camera) return;
-      if (video.readyState < 2) { state.scanFrame = requestAnimationFrame(frame); return; }
+      if (video.readyState < 2 || !video.videoWidth || !video.videoHeight) {
+        state.scanTimer = setTimeout(frame, 200); return;
+      }
       try {
-        const codes = await state.detector.detect(video);
-        if (codes.length) {
-          const raw = codes[0].rawValue; const now = Date.now();
-          if (raw !== state.lastScan || now - state.lastScanAt > 2000) {
-            state.lastScan = raw; state.lastScanAt = now; await submitScan(raw, "token");
+        let raw = null;
+        if (state.detector) {
+          try {
+            const codes = await state.detector.detect(video);
+            if (codes.length) raw = codes[0].rawValue;
+          } catch (_) {
+            state.detector = null;
+            message.textContent = "Built-in QR detection failed; switching to the bundled fallback.";
           }
         }
-      } catch (_) { message.textContent = "QR decoding failed. You can still enter an ID or token manually."; }
-      state.scanFrame = requestAnimationFrame(frame);
+        if (!state.detector) {
+          canvas.width = video.videoWidth; canvas.height = video.videoHeight;
+          context.drawImage(video, 0, 0, canvas.width, canvas.height);
+          const imageData = context.getImageData(0, 0, canvas.width, canvas.height);
+          const code = window.jsQR(imageData.data, canvas.width, canvas.height, { inversionAttempts: "dontInvert" });
+          if (code) raw = code.data;
+        }
+        if (raw) await tokenFound(raw, message);
+      } catch (_) {
+        message.textContent = "QR frame decoding failed. Use the manual registration ID or token field below.";
+      }
+      if (state.camera) state.scanTimer = setTimeout(frame, 200);
     };
-    state.scanFrame = requestAnimationFrame(frame);
+    state.scanTimer = setTimeout(frame, 0);
   } catch (error) {
-    message.textContent = error.name === "NotAllowedError" ? "Camera permission was denied. Allow camera access or use manual entry." : "Camera could not start. Use manual entry below.";
+    stopCamera();
+    if (error.name === "NotAllowedError" || error.name === "PermissionDeniedError") message.textContent = "Camera permission was denied. Allow camera access in browser settings or use manual entry.";
+    else if (error.name === "NotFoundError" || error.name === "DevicesNotFoundError" || error.name === "OverconstrainedError") message.textContent = "No camera was found for this device. Use manual registration-ID or token entry.";
+    else if (error.name === "SecurityError") message.textContent = "Camera access requires HTTPS or localhost. Open a secure URL, then allow camera access.";
+    else message.textContent = "Camera could not start. Check camera permission and use manual entry if needed.";
   }
 }
 
@@ -452,7 +505,7 @@ function renderScan() {
   const cameraMessage = el("p", "Camera is stopped until you choose Start camera.", "message"); panel.append(cameraMessage);
   const cameraControls = el("div", undefined, "button-row"); const start = button("Start camera"); const stop = button("Stop camera", "button secondary");
   start.addEventListener("click", () => startCamera(video, cameraMessage));
-  stop.addEventListener("click", () => { if (state.camera) for (const track of state.camera.getTracks()) track.stop(); state.camera = null; cameraMessage.textContent = "Camera stopped."; });
+  stop.addEventListener("click", () => { stopCamera(); video.srcObject = null; cameraMessage.textContent = "Camera stopped."; });
   cameraControls.append(start, stop); panel.append(cameraControls);
   panel.append(el("h2", "Manual entry"), el("p", "Manual entry is available on every device and browser."));
   const regForm = document.createElement("form"); regForm.className = "button-row";
