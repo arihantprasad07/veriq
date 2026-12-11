@@ -16,7 +16,7 @@ def _handler(event: dict[str, Any], context: Any) -> dict[str, Any]:
         raise HttpError(400, "bad_request", "A valid name and email are required")
     repo = Repo(); sequence = repo.allocate_registration(); reg_id = f"EVT-{sequence:04d}"
     attendee_id = str(uuid.uuid4())
-    item = {"PK": f"ATT#{attendee_id}", "SK": "PROFILE", "attendee_id": attendee_id, "reg_id": reg_id, "name": name, "email": email, "created_at": utc_now()}
+    item = {"PK": f"ATT#{attendee_id}", "SK": "PROFILE", "GSI2PK": "ATT", "GSI2SK": reg_id, "attendee_id": attendee_id, "reg_id": reg_id, "name": name, "email": email, "created_at": utc_now()}
     repo.register(item)
     token = make_token(attendee_id)
     qr = segno.make(token, error="M")

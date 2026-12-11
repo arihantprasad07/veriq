@@ -51,6 +51,7 @@ docs/                      Implementation claims
 - The single `GSI1PK` value `AUDIT` can become a hot key at very large scale; it is suitable for thousands of scans.
 - KMS HMAC verification requires one KMS call per QR verification.
 - Offline scanning is planned, not built.
+- If two gates sync after scanning the same attendee offline, the first request to reach the server wins; the duplicate response returns the original check-in time and gate for an organizer to resolve.
 
 ## What the tests prove
 

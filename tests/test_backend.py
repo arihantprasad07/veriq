@@ -7,6 +7,7 @@ import base64
 import concurrent.futures
 import json
 import os
+from datetime import datetime, timedelta, timezone
 import boto3
 import pytest
 from botocore.exceptions import ClientError
@@ -124,16 +125,65 @@ def test_stats_across_gates(aws):
         parsed(handler(api_event("POST", "/api/checkin", {"request_id": str(index), "gate": ("A", "B")[index], "reg_id": attendee["reg_id"]}), None))
     data = Repo().stats(); assert data == {"registered": 3, "checked_in": 2, "remaining": 1, "by_gate": {"A": 1, "B": 1}, "flagged": 0}
 
+def test_roster_paginates_without_returning_email(aws):
+    attendees = [register(f"Roster {i}", f"roster{i}@example.com")[1] for i in range(3)]
+    handler = load_handler("roster")
+    def page(next_token=None):
+        event = api_event("GET", "/api/roster", groups=("Scanner",))
+        event["queryStringParameters"] = {"limit": "2", **({"next": next_token} if next_token else {})}
+        return parsed(handler(event, None))[1]
+    first = page(); second = page(first["next"])
+    items = first["items"] + second["items"]
+    assert len(first["items"]) == 2 and first["next"]
+    assert len(second["items"]) == 1 and second["next"] is None
+    assert {item["reg_id"] for item in items} == {attendee["reg_id"] for attendee in attendees}
+    assert all(set(item) == {"attendee_id", "reg_id", "name", "checked_in"} for item in items)
+    assert all("email" not in item for item in items)
+
+def test_scanned_at_is_audit_only_and_offline_is_recorded(aws):
+    attendee = register()[1]
+    scanned_at = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+    event = api_event("POST", "/api/checkin", {"request_id": "offline-scan", "gate": "North", "reg_id": attendee["reg_id"], "scanned_at": scanned_at, "offline": True})
+    _, result = parsed(load_handler("checkin")(event, None))
+    audit = Repo().audit_list(1)[0]
+    detail = json.loads(audit["detail"])
+    profile = Repo().get(f"ATT#{attendee['attendee_id']}", "PROFILE", True)
+    assert result["checked_in_at"] != scanned_at
+    assert profile["checked_in_at"] == result["checked_in_at"]
+    assert detail == {"scanned_at": scanned_at, "offline": True}
+
+@pytest.mark.parametrize("scanned_at", [
+    lambda: (datetime.now(timezone.utc) + timedelta(minutes=6)).isoformat(),
+    lambda: (datetime.now(timezone.utc) - timedelta(hours=49)).isoformat(),
+    lambda: datetime.now().isoformat(),
+])
+def test_invalid_scanned_at_is_rejected(aws, scanned_at):
+    event = api_event("POST", "/api/checkin", {"request_id": "bad-time", "gate": "A", "reg_id": "EVT-1", "scanned_at": scanned_at()})
+    status, result = parsed(load_handler("checkin")(event, None))
+    assert status == 400 and result["error"] == "bad_request"
+
 def test_notifier_failure_and_filtering(aws, monkeypatch, capsys):
     handler = load_handler("notifier")
     monkeypatch.setattr("common.config.NOTIFY_FAIL_RATE", 1.0)
-    qualifying = {"eventName": "INSERT", "dynamodb": {"NewImage": {"SK": {"S": "AUDIT"}, "action": {"S": "checkin"}, "result": {"S": "success"}, "reg_id": {"S": "EVT-1"}}}}
-    with pytest.raises(RuntimeError): handler({"Records": [qualifying]}, None)
+    qualifying = {"eventID": "notify-fail", "eventName": "INSERT", "dynamodb": {"NewImage": {"SK": {"S": "AUDIT"}, "action": {"S": "checkin"}, "result": {"S": "success"}, "reg_id": {"S": "EVT-1"}}}}
+    assert handler({"Records": [qualifying]}, None) == {"batchItemFailures": [{"itemIdentifier": "notify-fail"}]}
     assert handler({"Records": []}, None) == {"batchItemFailures": []}
     monkeypatch.setattr("common.config.NOTIFY_FAIL_RATE", 0.0)
-    event = {"Records": [{"eventName": "INSERT", "dynamodb": {"NewImage": {"SK": {"S": "AUDIT"}, "action": {"S": "checkin"}, "result": {"S": "success"}, "reg_id": {"S": "EVT-1"}}}}, {"eventName": "INSERT", "dynamodb": {"NewImage": {"SK": {"S": "AUDIT"}, "action": {"S": "checkin"}, "result": {"S": "duplicate"}}}}, {"eventName": "MODIFY", "dynamodb": {"NewImage": {"SK": {"S": "AUDIT"}, "action": {"S": "checkin"}, "result": {"S": "success"}}}}, {"eventName": "INSERT", "dynamodb": {"NewImage": {"SK": {"S": "AUDIT"}, "action": {"S": "override"}, "result": {"S": "success"}}}}]}
+    event = {"Records": [{"eventID": "ok-1", "eventName": "INSERT", "dynamodb": {"NewImage": {"SK": {"S": "AUDIT"}, "action": {"S": "checkin"}, "result": {"S": "success"}, "reg_id": {"S": "EVT-1"}}}}, {"eventID": "dup-1", "eventName": "INSERT", "dynamodb": {"NewImage": {"SK": {"S": "AUDIT"}, "action": {"S": "checkin"}, "result": {"S": "duplicate"}}}}, {"eventID": "modify-1", "eventName": "MODIFY", "dynamodb": {"NewImage": {"SK": {"S": "AUDIT"}, "action": {"S": "checkin"}, "result": {"S": "success"}}}}, {"eventID": "override-1", "eventName": "INSERT", "dynamodb": {"NewImage": {"SK": {"S": "AUDIT"}, "action": {"S": "override"}, "result": {"S": "success"}}}}]}
     handler(event, None); output = capsys.readouterr().out
     assert output.count("checkin_notification") == 1
+
+def test_notifier_returns_only_failed_record_ids(aws, monkeypatch, capsys):
+    import common.config as config
+    monkeypatch.setattr(config, "NOTIFY_MODE", "log")
+    monkeypatch.setattr(config, "NOTIFY_FAIL_RATE", 0.5)
+    draws = iter((0.1, 0.9))
+    monkeypatch.setattr("random.random", lambda: next(draws))
+    def record(ident):
+        return {"eventID": ident, "eventName": "INSERT", "dynamodb": {"NewImage": {"SK": {"S": "AUDIT"}, "action": {"S": "checkin"}, "result": {"S": "success"}, "reg_id": {"S": ident}}}}
+    result = load_handler("notifier")({"Records": [record("failed"), record("succeeded")]}, None)
+    assert result == {"batchItemFailures": [{"itemIdentifier": "failed"}]}
+    assert capsys.readouterr().out.count("checkin_notification") == 1
 
 def test_kms_signer_roundtrip_when_supported(aws):
     client = boto3.client("kms", region_name="us-east-1")
