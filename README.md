@@ -53,6 +53,8 @@ Use your team's AWS account. Set a monthly budget alert in AWS Budgets before de
 
 The KMS key has a monthly fee; schedule it for deletion after the event.
 
+CloudFront needs a verified AWS account; on a brand-new account the stack rolls back at the CloudFront step, and everything else in the stack creates.
+
 ## Limits
 
 - Offline mode queues provisional scans and syncs them later.
