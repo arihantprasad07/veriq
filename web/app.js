@@ -264,21 +264,29 @@ function renderRegister() {
   const name = inputField("Full name", "name"); const email = inputField("Email address", "email", "email");
   form.append(name.label, email.label);
   const submit = button("Create pass"); submit.type = "submit"; form.append(submit);
-  const message = el("p", "", "message"); form.append(message); panel.append(form);
+  const message = el("p", "", "message"); form.append(message);
+  const passContainer = el("div", undefined, "stack"); panel.append(form, passContainer);
+  let passImageUrl = null;
   form.addEventListener("submit", async event => {
-    event.preventDefault(); submit.disabled = true; message.textContent = "Registering…";
+    event.preventDefault(); submit.disabled = true; passContainer.replaceChildren(); message.className = "message"; message.textContent = "Registering…";
+    if (passImageUrl) { URL.revokeObjectURL(passImageUrl); passImageUrl = null; }
     try {
       const result = await api("/api/register", jsonOptions("POST", { name: name.input.value, email: email.input.value }));
       if (result.status !== 201) throw new Error(result.data.message || "Registration failed");
-      message.replaceChildren(el("strong", `Registration ${result.data.reg_id} is ready.`));
+      message.textContent = "";
+      const passCard = el("section", undefined, "card stack");
+      passCard.append(el("h2", `Registration ${result.data.reg_id} is ready.`));
       const image = document.createElement("img"); image.className = "qr"; image.alt = `QR pass for ${result.data.reg_id}`;
-      image.src = URL.createObjectURL(new Blob([result.data.qr_svg], { type: "image/svg+xml" })); panel.append(image);
+      passImageUrl = URL.createObjectURL(new Blob([result.data.qr_svg], { type: "image/svg+xml" })); image.src = passImageUrl; passCard.append(image);
       const download = button("Download pass"); download.addEventListener("click", () => {
         const url = URL.createObjectURL(new Blob([result.data.qr_svg], { type: "image/svg+xml" }));
         const link = document.createElement("a"); link.href = url; link.download = `${result.data.reg_id}.svg`; link.click(); URL.revokeObjectURL(url);
-      }); panel.append(download);
-      panel.append(el("h2", "QR token"), el("pre", result.data.qr_token, "token"));
+      });
+      const downloadRow = el("div", undefined, "button-row"); downloadRow.append(download); passCard.append(downloadRow);
+      passCard.append(el("p", "QR token", "muted small"), el("pre", result.data.qr_token, "token"));
+      passContainer.replaceChildren(passCard);
       form.reset();
+      passContainer.scrollIntoView({ block: "center" });
     } catch (error) { message.textContent = error instanceof TypeError ? "The server could not be reached." : error.message; message.className = "message error"; }
     finally { submit.disabled = false; }
   });

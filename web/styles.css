@@ -286,3 +286,12 @@ h2 { letter-spacing: -.02em; }
   .video-wrap { min-height: 150px; }
   .result-card { min-height: 82vh; }
 }
+
+.panel > form + .stack > .card {
+  width: min(100%, 620px);
+  justify-self: center;
+  text-align: center;
+}
+.panel > form + .stack > .card > .qr { width: min(100%, 340px); }
+.panel > form + .stack > .card > .button-row { justify-content: center; }
+.panel > form + .stack > .card > .token { text-align: left; }
