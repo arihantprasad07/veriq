@@ -295,3 +295,25 @@ h2 { letter-spacing: -.02em; }
 .panel > form + .stack > .card > .qr { width: min(100%, 340px); }
 .panel > form + .stack > .card > .button-row { justify-content: center; }
 .panel > form + .stack > .card > .token { text-align: left; }
+
+.panel.stack { grid-template-columns: minmax(0, 1fr); }
+.panel > form + .stack { min-width: 0; grid-template-columns: minmax(0, 1fr); }
+.panel > form + .stack > .card {
+  box-sizing: border-box;
+  width: min(100%, 620px);
+  margin-inline: auto;
+  justify-self: center;
+  grid-template-columns: minmax(0, 1fr);
+  text-align: center;
+}
+.panel > form + .stack > .card > * { min-width: 0; }
+.panel > form + .stack > .card > .qr { justify-self: center; margin-inline: auto; }
+.panel > form + .stack > .card > .button-row { justify-content: center; }
+.token {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-all;
+  text-align: left;
+  max-width: 100%;
+  box-sizing: border-box;
+}
