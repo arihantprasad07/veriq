@@ -262,14 +262,38 @@ function renderRegister() {
   panel.append(el("h1", "Register for the event"), el("p", "Create a signed QR pass. Keep the downloaded pass for check-in."));
   const form = document.createElement("form"); form.className = "stack";
   const name = inputField("Full name", "name"); const email = inputField("Email address", "email", "email");
+  form.noValidate = true;
+  name.input.id = "register-name"; email.input.id = "register-email";
+  const nameError = el("span", "", "error"); nameError.id = "register-name-error";
+  const emailError = el("span", "", "error"); emailError.id = "register-email-error";
+  name.input.setAttribute("aria-describedby", nameError.id); email.input.setAttribute("aria-describedby", emailError.id);
+  name.label.append(nameError); email.label.append(emailError);
+  const validateName = () => {
+    const invalid = !name.input.value.trim();
+    nameError.textContent = invalid ? "Enter your name." : "";
+    if (invalid) name.input.setAttribute("aria-invalid", "true"); else name.input.removeAttribute("aria-invalid");
+    return !invalid;
+  };
+  const validateEmail = () => {
+    const invalid = !email.input.value.trim() || !email.input.validity.valid;
+    emailError.textContent = invalid ? "Enter a valid email address." : "";
+    if (invalid) email.input.setAttribute("aria-invalid", "true"); else email.input.removeAttribute("aria-invalid");
+    return !invalid;
+  };
+  name.input.addEventListener("input", () => { if (name.input.getAttribute("aria-invalid") === "true") validateName(); });
+  email.input.addEventListener("input", () => { if (email.input.getAttribute("aria-invalid") === "true") validateEmail(); });
   form.append(name.label, email.label);
   const submit = button("Create pass"); submit.type = "submit"; form.append(submit);
   const message = el("p", "", "message"); form.append(message);
   const passContainer = el("div", undefined, "stack"); panel.append(form, passContainer);
   let passImageUrl = null;
   form.addEventListener("submit", async event => {
-    event.preventDefault(); submit.disabled = true; passContainer.replaceChildren(); message.className = "message"; message.textContent = "Registering…";
+    event.preventDefault();
+    passContainer.replaceChildren(); message.className = "message"; message.textContent = "";
     if (passImageUrl) { URL.revokeObjectURL(passImageUrl); passImageUrl = null; }
+    const nameValid = validateName(); const emailValid = validateEmail();
+    if (!nameValid || !emailValid) { (nameValid ? email.input : name.input).focus(); return; }
+    submit.disabled = true; message.textContent = "Registering…";
     try {
       const result = await api("/api/register", jsonOptions("POST", { name: name.input.value, email: email.input.value }));
       if (result.status !== 201) throw new Error(result.data.message || "Registration failed");
@@ -323,11 +347,34 @@ function renderLogin() {
   const panel = el("section", undefined, "panel stack"); panel.append(el("h1", "Staff login"), el("p", `Authentication mode: ${config.mode}`));
   const form = document.createElement("form"); form.className = "stack";
   const username = inputField("Username", "username"); const password = inputField("Password", "password", "password");
+  form.noValidate = true;
+  username.input.id = "login-username"; password.input.id = "login-password";
+  const usernameError = el("span", "", "error"); usernameError.id = "login-username-error";
+  const passwordError = el("span", "", "error"); passwordError.id = "login-password-error";
+  username.input.setAttribute("aria-describedby", usernameError.id); password.input.setAttribute("aria-describedby", passwordError.id);
+  username.label.append(usernameError); password.label.append(passwordError);
+  const validateUsername = () => {
+    const invalid = !username.input.value.trim();
+    usernameError.textContent = invalid ? "Enter your username." : "";
+    if (invalid) username.input.setAttribute("aria-invalid", "true"); else username.input.removeAttribute("aria-invalid");
+    return !invalid;
+  };
+  const validatePassword = () => {
+    const invalid = !password.input.value;
+    passwordError.textContent = invalid ? "Enter your password." : "";
+    if (invalid) password.input.setAttribute("aria-invalid", "true"); else password.input.removeAttribute("aria-invalid");
+    return !invalid;
+  };
+  username.input.addEventListener("input", () => { if (username.input.getAttribute("aria-invalid") === "true") validateUsername(); });
+  password.input.addEventListener("input", () => { if (password.input.getAttribute("aria-invalid") === "true") validatePassword(); });
   form.append(username.label, password.label);
   const submit = button("Sign in"); submit.type = "submit"; form.append(submit);
   const message = el("p", "", "message"); form.append(message); panel.append(form); app.replaceChildren(panel);
   form.addEventListener("submit", async event => {
-    event.preventDefault(); submit.disabled = true; message.textContent = "Signing in…";
+    event.preventDefault();
+    const usernameValid = validateUsername(); const passwordValid = validatePassword();
+    if (!usernameValid || !passwordValid) { (usernameValid ? password.input : username.input).focus(); return; }
+    submit.disabled = true; message.className = "message"; message.textContent = "Signing in…";
     try {
       let token; let claims;
       if (config.mode === "local") {
@@ -592,6 +639,11 @@ async function refreshDashboardLocal(panel) {
 function render() {
   clearViewResources();
   const route = location.hash || "#/register";
+  const navRoute = ["#/register", "#/login", "#/scan", "#/dashboard"].find(path => route.startsWith(path)) || "#/register";
+  document.querySelectorAll(".topbar nav a").forEach(link => {
+    if (link.getAttribute("href") === navRoute) link.setAttribute("aria-current", "page");
+    else link.removeAttribute("aria-current");
+  });
   if (route.startsWith("#/register")) renderRegister();
   else if (route.startsWith("#/login")) renderLogin();
   else if (route.startsWith("#/scan")) renderScan();
