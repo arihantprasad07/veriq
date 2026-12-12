@@ -317,3 +317,150 @@ h2 { letter-spacing: -.02em; }
   max-width: 100%;
   box-sizing: border-box;
 }
+
+body {
+  background:
+    radial-gradient(circle, #10233f14 1px, transparent 1.3px) 0 0 / 24px 24px,
+    radial-gradient(ellipse at 50% -12rem, #d8e9ff 0, #eef3fa 38rem, #f7f9fc 100%);
+}
+
+.topbar { border-bottom: 1px solid #ffffff1f; }
+.brand { display: inline-flex; align-items: center; gap: .65rem; }
+.brand::before {
+  content: "\2713";
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, #4aa3ff, #1766c2);
+  box-shadow: 0 3px 10px #0b1e3866, inset 0 0 0 1px #ffffff40;
+  font-size: 1.05rem;
+  font-weight: 900;
+  letter-spacing: 0;
+}
+
+main::before {
+  content: "Signed QR passes \00b7 admitted exactly once \00b7 live attendance";
+  display: block;
+  margin-bottom: .9rem;
+  color: #4b6283;
+  font-size: .78rem;
+  font-weight: 700;
+  letter-spacing: .14em;
+  text-align: center;
+  text-transform: uppercase;
+}
+main::after {
+  content: "VerIQ \00b7 Innov8 Cloud \00b7 AWS Archathon 2026";
+  display: block;
+  margin-top: 2.5rem;
+  color: #71839a;
+  font-size: .78rem;
+  letter-spacing: .06em;
+  text-align: center;
+}
+
+main > .panel { position: relative; overflow: hidden; }
+main > .panel::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 5px;
+  background: linear-gradient(90deg, #1766c2, #3d9aff 55%, #12a66a);
+}
+main > .panel:has(input[name="username"]),
+main > .panel:has(input[name="name"]) { max-width: 600px; margin-inline: auto; }
+
+form.stack > .button[type="submit"] { min-height: 54px; font-size: 1.05rem; }
+.panel.stack > h2 { margin: .6rem 0 0; padding-top: 1.25rem; border-top: 1px solid #e3e9f1; }
+form.button-row > .field { flex: 1 1 220px; }
+form.button-row > .button { align-self: flex-end; }
+.video-wrap { min-height: 240px; }
+
+.panel > form + .stack > .card > h2 { color: #087443; }
+.panel > form + .stack > .card > h2::before { content: "\2713\00a0"; }
+
+#stats-cards .card {
+  min-height: 130px;
+  animation: none;
+  background: linear-gradient(180deg, #ffffff, #f4f8fd);
+}
+#stats-cards .card p {
+  color: #52647b;
+  font-size: .74rem;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+}
+#stats-cards .card h2 { font-variant-numeric: tabular-nums; }
+
+#gate-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+  padding: 0;
+  margin-block: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  animation: none;
+}
+#gate-counts p {
+  min-width: 0;
+  margin: 0;
+  padding: .5rem 1rem;
+  border-radius: 999px;
+  background: #e3effc;
+  color: #123b70;
+  font-weight: 700;
+}
+
+#audit-feed { max-height: 440px; gap: .6rem; padding: .75rem; overflow-y: auto; background: #f4f7fb; }
+.audit-item {
+  display: grid;
+  gap: .1rem;
+  padding: .8rem 1rem;
+  border: 1px solid #e0e8f2;
+  border-left: 4px solid #2679d5;
+  border-radius: 10px;
+  background: white;
+}
+.audit-item strong { text-transform: capitalize; }
+.audit-item p { margin: .1rem 0; }
+.audit-item p:empty { display: none; }
+
+.result-card::before {
+  content: "";
+  align-self: center;
+  display: grid;
+  place-items: center;
+  width: 104px;
+  height: 104px;
+  margin-bottom: 1rem;
+  border-radius: 50%;
+  color: white;
+  font-size: 3.4rem;
+  font-weight: 900;
+  line-height: 1;
+}
+.result-overlay.success .result-card::before { content: "\2713"; background: #087443; }
+.result-overlay.duplicate .result-card::before { content: "!"; background: #a65300; }
+.result-overlay.invalid .result-card::before { content: "\2715"; background: #a51f2b; }
+.result-overlay.queued .result-card::before { content: "\21bb"; background: #155ca5; }
+.result-overlay.success .eyebrow { color: #087443; }
+.result-overlay.duplicate .eyebrow { color: #a65300; }
+.result-overlay.invalid .eyebrow { color: #a51f2b; }
+.result-overlay.queued .eyebrow { color: #155ca5; }
+
+@keyframes result-pop {
+  from { opacity: 0; transform: scale(.96); }
+  to { opacity: 1; transform: scale(1); }
+}
+.result-overlay:not([hidden]) .result-card { animation: result-pop .22s ease-out both; }
+
+@media (max-width: 540px) {
+  main::before { font-size: .66rem; letter-spacing: .08em; }
+  #stats-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #stats-cards .card { min-height: 110px; }
+  .result-card::before { width: 84px; height: 84px; font-size: 2.8rem; }
+}
